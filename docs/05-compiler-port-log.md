@@ -265,6 +265,40 @@ $ BLOOD_STD_STORE=$HOME/std-store-sealed BLOOD_CC=$PREFIX/bin/clang \
 So the clang-free VM test engine also works on the physical Android device
 with the on-device std-store.
 
+### On-device Android shared-library (`cdylib`) build
+
+The `examples/jni-smoke/` package (Blood `@export` plus C `ANativeActivity` and
+JNI entry points) was built on the phone with the same environment:
+
+```text
+$ ~/blood-0.0.23-android-arm64 check
+clean
+1 ms
+
+$ ~/blood-0.0.23-android-arm64 build android_smoke --emit cdylib \
+    --target android-arm64 -o libandroid_smoke.so
+blood: warning: shared object cache lease unavailable for
+  /data/data/com.termux/files/home/.cache/blood/objs; using local store
+warning: automatic cache prune skipped: permission denied opening cache root:
+  /data/data/com.termux/files/home/.cache/blood
+built libandroid_smoke.so 114.2 KiB       5.59 s
+emit 3243 ms                              link 1936 ms
+
+$ file libandroid_smoke.so
+libandroid_smoke.so: ELF shared object, 64-bit LSB arm64, for Android 30,
+built by NDK r29 (14206865), stripped
+
+$ readelf -d libandroid_smoke.so | grep -E 'SONAME|NEEDED'
+ 0x0000000000000001 (NEEDED)   Shared library: [libdl.so]
+ 0x0000000000000001 (NEEDED)   Shared library: [libc.so]
+ 0x000000000000000e (SONAME)   Library soname: [libandroid_smoke.so]
+```
+
+This exercised Termux Clang compiling C sources and the Android NDK headers
+(`<android/native_activity.h>`, `<jni.h>`) as well as Blood's Android `cdylib`
+linking, all on the phone without an NDK directory. The same two non-fatal
+cache warnings appeared; correctness and output were unaffected.
+
 ## Findings from the port
 
 1. **Std-store is tied to the compiler binary identity.** `sysroot.k2`'s
@@ -311,9 +345,6 @@ with the on-device std-store.
 
 ## Not yet verified
 
-- Confirming `blood test --engine vm src/main_tests.blood` on the physical
-  phone now that the test file is present in `~/hello/src` (the first attempt
-  ran before the file was downloaded).
 - Building and running the compiler in a glibc userland such as the Android 16
   Linux Terminal Debian VM using the existing `linux-arm64` build.
 - Building an Android `.so`/APK from the Bionic compiler on-device (for

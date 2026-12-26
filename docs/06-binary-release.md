@@ -53,6 +53,9 @@ private worker/lock directories even though Android has no `/tmp`. See
   `hello from blood on android, fib(10) = 55`.
 - `blood test --engine vm src/main_tests.blood` on the phone reported
   `1 passed`.
+- `examples/jni-smoke/` built on the phone as `libandroid_smoke.so` (114.2 KiB,
+  ELF arm64 shared object, `SONAME libandroid_smoke.so`, `NEEDED libdl.so` and
+  `libc.so`) with Termux Clang and the on-device std-store.
 - Downloading the release asset reproduces the same SHA-256.
 - No `std-store` is bundled (see
   [`05-compiler-port-log.md`](05-compiler-port-log.md)).

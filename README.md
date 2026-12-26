@@ -58,8 +58,10 @@ Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
   cache bugs, fixed in `exp2`. With Termux Clang (`BLOOD_CC=$PREFIX/bin/clang`)
   and a std-store sealed on-device, it checks, builds, and runs the std-using
   `hello-android` example on the phone (`hello from blood on android,
-  fib(10) = 55`), and `blood test --engine vm` passes on-device (`1 passed`),
-  with two non-fatal cache-lease/prune warnings still to investigate; see
+  fib(10) = 55`), `blood test --engine vm` passes on-device (`1 passed`), and
+  `examples/jni-smoke/` builds a valid ARM64 `libandroid_smoke.so` (`SONAME`,
+  `NEEDED libdl.so`/`libc.so`) on-device, with two non-fatal
+  cache-lease/prune warnings still to investigate; see
   [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
 - Windows and macOS hosts are untested here; the Blood docs list macOS arm64,
   Linux x86-64-v3, Linux arm64, and experimental Windows x86-64 hosts.
