@@ -3,26 +3,31 @@
 Notes, setup guides, and field findings for using an Android phone as a
 [Blood](https://github.com/anomalyco/blood) development machine.
 
-> **Status:** living document, early days. Host-side cross-compilation has been
-> verified with Blood `v0.0.23`. On-device setups are written from upstream
-> docs, platform behaviour, and community reports; they have not all been
-> re-run on physical phones yet. Corrections and PRs are welcome.
+> **Status:** living document. Host cross-compilation for `android-arm64` is
+> verified, and the patched Blood compiler runs natively on a physical Android
+> phone in Termux (Bionic): `check`, `test --engine vm`, `build`/run, on-device
+> std-store sealing, and `cdylib` builds all work. The glibc Linux Terminal VM
+> and `proot-distro` routes are documented from upstream/platform behaviour and
+> have not been re-run by maintainers on hardware. Corrections and PRs are
+> welcome.
 >
 > **Prebuilt compiler:** experimental `android-arm64` binary in pre-release
 > `v0.0.23-android-arm64-exp5` on the Releases page
 > (SHA-256 `ea4f850f82e541481b5ec7233850771dae624ea0ee76802f005b0070b737e83e`);
 > see [`docs/06-binary-release.md`](docs/06-binary-release.md).
 > `exp2` fixed the cache-directory and `/tmp` issues found during the first
-> physical Termux run of `exp1`; `exp4`/`exp5` add the `O_PATH` fallback
-> (root and child components) and explicit-match lease retry for the
-> object-cache lease/prune warnings caused by Android's execute-only
-> `/data/data` and unreadable `/`.
+> physical Termux run of `exp1`; `exp5` adds the `O_PATH` fallback (root and
+> child components) and explicit-match lease retry for the object-cache
+> lease/prune warnings caused by Android's execute-only `/data/data` and
+> unreadable `/`, and is confirmed warning-free on the physical phone.
 
 ## What's in here
 
 | Doc | What it covers |
 | --- | --- |
-| [`docs/01-on-device-linux.md`](docs/01-on-device-linux.md) | Running the Blood compiler on a phone: Android 16+ Linux Terminal (Debian VM) and Termux + `proot-distro` |
+| [`docs/07-quickstart-termux.md`](docs/07-quickstart-termux.md) | **Step-by-step on-device quickstart** for Termux (verified path), with commands, expected outputs, and troubleshooting |
+| [`scripts/termux-setup.sh`](scripts/termux-setup.sh) | Automated Termux setup: downloads/verifies the compiler, installs Clang, seals the std-store, builds and runs the examples |
+| [`docs/01-on-device-linux.md`](docs/01-on-device-linux.md) | Running the Blood compiler on a phone: Termux (Bionic, verified), Android 16+ Linux Terminal Debian VM, and Termux + `proot-distro` |
 | [`docs/02-cross-compiling-from-a-host.md`](docs/02-cross-compiling-from-a-host.md) | Building Android ARM64 `exe` and `cdylib` binaries with `--target android-arm64` and the Android NDK |
 | [`docs/03-self-hosting-the-compiler.md`](docs/03-self-hosting-the-compiler.md) | What happened when we first cross-built the Blood compiler itself for Android, and the exact gaps found |
 | [`docs/04-roadmap.md`](docs/04-roadmap.md) | What still needs to happen for a first-class Android-hosted Blood experience |
@@ -32,6 +37,26 @@ Notes, setup guides, and field findings for using an Android phone as a
 | [`examples/hello-android/`](examples/hello-android/) | Minimal Android ARM64 `exe` package |
 | [`examples/jni-smoke/`](examples/jni-smoke/) | Minimal `NativeActivity`/JNI `cdylib` smoke package |
 | [`examples/mini-no-std/`](examples/mini-no-std/) | `std`-free package for checking a fresh compiler with `BLOOD_STD_STORE=0` |
+
+## On-device quickstart (Termux)
+
+On an ARM64 Android phone with Termux (from F-Droid/GitHub):
+
+```sh
+pkg install -y git
+git clone <this-repository-url> ~/blood-android
+cd ~/blood-android
+sh scripts/termux-setup.sh
+```
+
+The script installs `clang`/`lld`/`curl`, downloads and SHA-256-verifies the
+`exp5` compiler asset, smoke-tests a `std`-free package, downloads the matching
+Blood source tarball, seals the std-store on-device, then checks, VM-tests,
+builds, and runs `examples/hello-android`, and builds
+`examples/jni-smoke/libandroid_smoke.so`.
+
+Prefer doing it manually or want to understand every step? Follow
+[`docs/07-quickstart-termux.md`](docs/07-quickstart-termux.md).
 
 ## Verified so far
 

@@ -28,6 +28,12 @@ Ordered by value for a phone-first workflow. Items map to findings in
 
 ## 1. Make Blood aware of Android as a host
 
+**Status:** host detection (`std.os.bionic()` → `ANDROID_ARM64`), `android-arm64`
+toolchain/update keys, and arch-aware NDK host-tag discovery are done in the
+patch. An experimental `android-arm64` compiler asset is published as a
+pre-release in this repo. Still open: upstream release CI/archive,
+installer/self-update recognition on Android, and upstreaming the patch.
+
 - Give the compiler a way to distinguish an Android/Bionic host (or at minimum
   default the host target to `ANDROID_ARM64` when built for Android) so native
   builds emit Android output instead of glibc `linux-arm64`.
@@ -38,6 +44,12 @@ Ordered by value for a phone-first workflow. Items map to findings in
   smoke tests on an ARM64 Android emulator or Termux environment.
 
 ## 2. Fix the Bionic link/runtime gaps
+
+**Status:** the four missing-symbol gaps are fixed via `dlsym` indirection;
+Bionic `faccessat(AT_EACCESS)`, missing `/tmp`, and execute-only-path cache
+verification are fixed and verified on a physical Termux phone. Still open:
+real API-level targeting (`android<N>` still canonicalizes to API 28) and
+upstream tests/CI for these paths.
 
 - Port or gate the four missing symbols:
   - `copy_file_range`: gate the fast path on Android API level, keep the staged
@@ -53,6 +65,11 @@ Ordered by value for a phone-first workflow. Items map to findings in
   process spawning, terminals, VM test engine, native test engine, network.
 
 ## 3. Close the on-device build loop
+
+**Status:** on a physical Termux phone, `BLOOD_CC=$PREFIX/bin/clang` builds
+standalone executables and a `cdylib`, and `build --std-store` seals a matching
+std-store on-device. Still open: APK packaging (manifest/signing or a pure-Blood
+packager), NDK r31 arm64 host validation, and the app-sandbox execution story.
 
 - **Toolchain:** make NDK discovery arch-aware (`linux-arm64` prebuilt tag) so
   NDK r31+ arm64 host archives work; alternatively bundle a minimal link kit
@@ -71,6 +88,9 @@ Ordered by value for a phone-first workflow. Items map to findings in
 
 ## 4. On-device editor/IDE
 
+**Status:** not started beyond using `blood lsp` with existing editors in
+Termux; see the steps below for the target experience.
+
 - Short term: `blood lsp` plus Neovim/Helix inside Termux or the Debian VM;
   upstream already ships Neovim/Zed/Sublime/TextMate/tree-sitter support.
 - Ambitious path: a Blood-native mobile IDE using `pkg/ui` + `ui.android`
@@ -80,6 +100,12 @@ Ordered by value for a phone-first workflow. Items map to findings in
   `pkg/terminal`/`tui`/`vt`/`pty`, and one-tap APK build/install.
 
 ## 5. Docs and community
+
+**Status:** this repository's docs are current, with a verified step-by-step
+quickstart ([`07-quickstart-termux.md`](07-quickstart-termux.md)) and an
+automated setup script ([`scripts/termux-setup.sh`](../scripts/termux-setup.sh)).
+Still open: an upstream `blood guide android` topic and broader community
+hardware reports.
 
 - Add a `blood guide android` topic covering host cross-compilation, on-device
   setups (Linux Terminal VM, Termux + proot), NDK/toolchain requirements, and

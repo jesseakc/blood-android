@@ -112,6 +112,14 @@ strings blood-0.0.23-android-arm64 | grep -Ei 'api[_-]?key|bearer |password|/hom
 
 ## Running it on an Android phone (Termux / Bionic)
 
+For the complete on-device flow (Termux Clang install, mini check, Blood
+source checkout, std-store sealing, hello build/test/run, and the `cdylib`
+example), follow [`07-quickstart-termux.md`](07-quickstart-termux.md) or run
+[`scripts/termux-setup.sh`](../scripts/termux-setup.sh) from a clone of this
+repository.
+
+Minimal smoke test after downloading the asset:
+
 ```sh
 chmod +x blood-0.0.23-android-arm64
 ./blood-0.0.23-android-arm64 --version
@@ -120,9 +128,9 @@ chmod +x blood-0.0.23-android-arm64
 # std-free check without a sealed std-store:
 # copy examples/mini-no-std/ to the phone, cd into it, then:
 BLOOD_STD_STORE=0 ../blood-0.0.23-android-arm64 check
-# ok: check
+# clean (4 ms on the verified phone)
 
-# On an Android host, build defaults to android-arm64; without an NDK it reports:
+# On an Android host, build defaults to android-arm64; without BLOOD_CC or an NDK:
 ../blood-0.0.23-android-arm64 build
 # error: no complete Android NDK found ...
 ```
