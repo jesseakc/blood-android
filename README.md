@@ -9,11 +9,13 @@ Notes, setup guides, and field findings for using an Android phone as a
 > re-run on physical phones yet. Corrections and PRs are welcome.
 >
 > **Prebuilt compiler:** experimental `android-arm64` binary in pre-release
-> `v0.0.23-android-arm64-exp2` on the Releases page
-> (SHA-256 `22c0993c15f8f5449a58fba7f9e9a998b3be902cc9231b23a0178275040a7005`);
+> `v0.0.23-android-arm64-exp3` on the Releases page
+> (SHA-256 `8753955c475f6630822be736358dde09cf9c2d729f699071d6ae0320e55927f4`);
 > see [`docs/06-binary-release.md`](docs/06-binary-release.md).
-> `exp2` fixes the cache-directory and `/tmp` issues found during the first
-> physical Termux run of `exp1`.
+> `exp2` fixed the cache-directory and `/tmp` issues found during the first
+> physical Termux run of `exp1`; `exp3` adds the `O_PATH` fix for the
+> object-cache lease/prune warnings caused by Android's execute-only
+> `/data/data`.
 
 ## What's in here
 
@@ -60,9 +62,11 @@ Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
   `hello-android` example on the phone (`hello from blood on android,
   fib(10) = 55`), `blood test --engine vm` passes on-device (`1 passed`), and
   `examples/jni-smoke/` builds a valid ARM64 `libandroid_smoke.so` (`SONAME`,
-  `NEEDED libdl.so`/`libc.so`) on-device, with two non-fatal
-  cache-lease/prune warnings still to investigate; see
-  [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
+  `NEEDED libdl.so`/`libc.so`, exports `ANativeActivity_onCreate`,
+  `JNI_OnLoad`, `android_smoke_add`) on-device. The two non-fatal
+  cache-lease/prune warnings seen there were traced to Android's execute-only
+  `/data/data` and fixed in `exp3` (verified on host, phone confirmation
+  pending); see [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
 - Windows and macOS hosts are untested here; the Blood docs list macOS arm64,
   Linux x86-64-v3, Linux arm64, and experimental Windows x86-64 hosts.
 

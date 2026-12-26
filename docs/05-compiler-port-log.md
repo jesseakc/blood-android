@@ -60,6 +60,7 @@ built by NDK r28c (13676358), stripped
 | `std/os/fd/cpath.blood` | `faccessat_cpath_raw` retries with flags `0` when a nonzero-flag `faccessat` returns `EINVAL` on Bionic. Bionic's wrapper rejects `AT_EACCESS` outright; Android apps run with real and effective IDs equal, so the fallback preserves the intended check. |
 | `compiler/dev/worker.blood` | `private_worker_dir_path` on Bionic uses `$TMPDIR` (Termux sets it to `$PREFIX/tmp`), then `$PREFIX/tmp`, failing closed if neither is an absolute path. Desktop POSIX keeps `/tmp/$prefix-$uid`. |
 | `compiler/drive/daemon/server.blood` | Daemon endpoint validation compares against the resolved `private_worker_dir_path("bloodd")` instead of the hardcoded `/tmp/bloodd-$uid`. |
+| `compiler/drive/cache/safe_fs.blood` | Cache safe-root verification falls back to an `O_PATH` directory open on Linux `EACCES` (after confirming the entry is a real directory, never a symlink). Execute-only ancestors such as Android's `/data/data` (`0711`) can be traversed but not opened `O_RDONLY`; this fixes the object-cache lease and automatic-prune warnings on Termux. |
 
 ## Runtime smoke test without a phone
 
@@ -203,11 +204,21 @@ Notes:
   2. `automatic cache prune skipped: permission denied opening cache root:
      .../.cache/blood`
 
-  They point at the object-cache safe-root/prune path under Termux's home
-  directory (possibly related to Android's `/data/data` symlink or lock-file
-  handling). The simple cache check path works; these should be investigated
-  separately because they only disable cross-invocation object reuse and
-  automatic pruning on-device.
+  They pointed at the object-cache safe-root/prune path under Termux's home
+  directory. **Root cause (confirmed with device diagnostics and fixed in
+  `exp3`):** Android's `/data/data` is mode `0711` (execute-only for apps:
+  `drwxr-x--x root root`), and `/data/user/0 -> /data/data`. Blood's
+  cache safe-root verification reopened every path component from `/` with
+  `O_RDONLY | O_DIRECTORY`, which fails `EACCES` on that execute-only ancestor
+  even though traversal works (the cache root itself was `0700` and owned by
+  the app UID, and `~/.cache/blood/objs` was never created because the lease
+  path bailed out before `ensure_cache_dir`). An `O_PATH` fallback on Linux
+  `EACCES` (verified to be a real directory first) fixes both warnings.
+
+  Verified on a host by placing `BLOOD_CACHE_DIR` under an execute-only
+  (`0111`) ancestor: before the fix the same two warnings appeared and `objs/`
+  stayed absent; after the fix the build was warning-free and `objs/` was
+  populated. `exp3` contains this fix; physical-phone confirmation is pending.
 
 ### On-device std-store and the hello example
 
@@ -297,7 +308,16 @@ $ readelf -d libandroid_smoke.so | grep -E 'SONAME|NEEDED'
 This exercised Termux Clang compiling C sources and the Android NDK headers
 (`<android/native_activity.h>`, `<jni.h>`) as well as Blood's Android `cdylib`
 linking, all on the phone without an NDK directory. The same two non-fatal
-cache warnings appeared; correctness and output were unaffected.
+cache warnings appeared; correctness and output were unaffected (see the
+`O_PATH` cache fix above, included in `exp3`).
+
+The exported dynamic symbols were confirmed on-device with `llvm-nm`:
+
+```text
+000000000002fa0 T ANativeActivity_onCreate
+000000000002fa4 T JNI_OnLoad
+000000000006560 T android_smoke_add
+```
 
 ## Findings from the port
 
@@ -347,8 +367,8 @@ cache warnings appeared; correctness and output were unaffected.
 
 - Building and running the compiler in a glibc userland such as the Android 16
   Linux Terminal Debian VM using the existing `linux-arm64` build.
-- Building an Android `.so`/APK from the Bionic compiler on-device (for
-  example `examples/jni-smoke/` and `pkg/ui/android`).
+- Packaging an APK around the on-device-built `.so` (the `cdylib` itself is
+  verified on-device; a `pkg/ui/android` full app and APK packager are not).
 - Resolving the two non-fatal on-device object-cache warnings above.
 - Release CI for an `android-arm64` archive, installer detection, and API-level
   targeting.

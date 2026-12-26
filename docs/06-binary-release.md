@@ -3,15 +3,20 @@
 A prebuilt Android ARM64 compiler is published as a pre-release on this
 repository's Releases page:
 
-- Release tag: `v0.0.23-android-arm64-exp2` (supersedes `exp1`)
-- Asset: `blood-0.0.23-android-arm64` (43,978,512 bytes)
+- Release tag: `v0.0.23-android-arm64-exp3` (supersedes `exp2` and `exp1`)
+- Asset: `blood-0.0.23-android-arm64` (43,978,896 bytes)
 - Checksum asset: `SHA256SUMS.txt`
-- SHA-256: `22c0993c15f8f5449a58fba7f9e9a998b3be902cc9231b23a0178275040a7005`
+- SHA-256: `8753955c475f6630822be736358dde09cf9c2d729f699071d6ae0320e55927f4`
 
-`exp2` fixes the two Termux/Bionic bugs found by the first physical-device
+`exp2` fixed the two Termux/Bionic bugs found by the first physical-device
 test of `exp1`: Bionic `faccessat` rejecting `AT_EACCESS` with `EINVAL` (cache
 directory validation fell back to `/tmp`), and `/tmp` being hardcoded for
-private worker/lock directories even though Android has no `/tmp`. See
+private worker/lock directories even though Android has no `/tmp`.
+`exp3` adds an `O_PATH` fallback in cache safe-root verification so
+execute-only ancestors (`/data/data` is `0711` on Android) no longer cause the
+object-cache lease and automatic-prune warnings; it was verified on a host with
+an execute-only ancestor and is pending confirmation on the physical phone.
+See
 [`05-compiler-port-log.md`](05-compiler-port-log.md#field-notes-from-the-first-physical-termux-run).
 
 ## What it is
@@ -55,7 +60,11 @@ private worker/lock directories even though Android has no `/tmp`. See
   `1 passed`.
 - `examples/jni-smoke/` built on the phone as `libandroid_smoke.so` (114.2 KiB,
   ELF arm64 shared object, `SONAME libandroid_smoke.so`, `NEEDED libdl.so` and
-  `libc.so`) with Termux Clang and the on-device std-store.
+  `libc.so`) with Termux Clang and the on-device std-store; `llvm-nm` showed
+  `ANativeActivity_onCreate`, `JNI_OnLoad`, and `android_smoke_add` exported.
+- `exp3`: `O_PATH` cache fix verified on a Linux host with `BLOOD_CACHE_DIR`
+  under an execute-only (`0111`) ancestor (same condition as `/data/data`):
+  no warnings and `objs/` created. Not yet re-run on the physical phone.
 - Downloading the release asset reproduces the same SHA-256.
 - No `std-store` is bundled (see
   [`05-compiler-port-log.md`](05-compiler-port-log.md)).

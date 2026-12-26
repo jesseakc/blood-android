@@ -17,10 +17,12 @@ Ordered by value for a phone-first workflow. Items map to findings in
 > (`BLOOD_CC=$PREFIX/bin/clang`), sealed its own std-store on-device, and then
 > checked, built (123.2 KiB), and ran the std-using `hello-android` example on
 > the phone; `blood test --engine vm` passed on-device (`1 passed`); and
-> `examples/jni-smoke/` built a valid ARM64 `libandroid_smoke.so` on-device.
-> Still open: resolving two non-fatal cache-lease/prune warnings, release
-> CI/asset and installer support, API-level targeting, APK packaging, and an
-> on-device UI.
+> `examples/jni-smoke/` built a valid ARM64 `libandroid_smoke.so` on-device
+> with the expected exported symbols. The cache-lease/prune warnings were
+> traced to Android's `0711` `/data/data` ancestor and fixed with an `O_PATH`
+> fallback in `exp3` (host-verified; phone confirmation pending). Still open:
+> release CI/asset and installer support, API-level targeting, APK packaging,
+> and an on-device UI.
 
 ## 1. Make Blood aware of Android as a host
 
