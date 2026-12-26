@@ -47,6 +47,10 @@ private worker/lock directories even though Android has no `/tmp`. See
   (17.8 KiB, ELF arm64 Android executable) on the phone, and the binary ran
   with exit code 0. Two non-fatal cache-lease/prune warnings were observed
   (details in [`05-compiler-port-log.md`](05-compiler-port-log.md)).
+- A std-store sealed on the phone by `exp2` (`build --std-store`) was then used
+  to `check` (clean, 5 ms), `build` (123.2 KiB `hello-android`, 5.91 s), and
+  run the `examples/hello-android/` package on the phone:
+  `hello from blood on android, fib(10) = 55`.
 - Downloading the release asset reproduces the same SHA-256.
 - No `std-store` is bundled (see
   [`05-compiler-port-log.md`](05-compiler-port-log.md)).

@@ -12,8 +12,10 @@ environment **without** any test shim, and on the physical phone in Termux
 with `exp2` (output `clean`, 4 ms). `blood build` without `--target` on the
 phone correctly defaults to `android-arm64` and reports the missing NDK. With
 Termux Clang (`BLOOD_CC=$PREFIX/bin/clang`), the compiler has also **built and
-run an Android ARM64 executable on the physical phone** (see
-[Not yet verified](#not-yet-verified) for what is still open).
+run Android ARM64 executables on the physical phone**, and a std-store sealed
+on-device by the Android compiler has been used to check, build, and run the
+std-using hello example (see [Not yet verified](#not-yet-verified) for what is
+still open).
 
 The patch is in [`patches/blood-android-host.patch`](../patches/blood-android-host.patch).
 It was developed against a Blood `dev` checkout from December 2026 that
@@ -158,6 +160,55 @@ On a real Android phone running Termux with release `exp1`:
   phone, and its default native target is confirmed as `android-arm64` on
   device.
 
+### On-device build with Termux Clang
+
+Termux packages installed: `clang 21.1.8`, `lld 21.1.8`, `llvm 21.1.8`,
+`ndk-sysroot 29`. Then, in the minimal package:
+
+```sh
+BLOOD_CC=$PREFIX/bin/clang BLOOD_STD_STORE=0 \
+  ~/blood-0.0.23-android-arm64 build -o mini-bin
+```
+
+Observed output:
+
+```text
+blood: warning: shared object cache lease unavailable for
+  /data/data/com.termux/files/home/.cache/blood/objs; using local store
+warning: automatic cache prune skipped: permission denied opening cache root:
+  /data/data/com.termux/files/home/.cache/blood
+built mini-bin 17.8 KiB 1.22 s
+emit 890 ms
+
+$ file mini-bin
+mini-bin: ELF shared object, 64-bit LSB arm64, dynamic (/system/bin/linker64),
+for Android 30, built by NDK r29 (14206865), stripped
+
+$ chmod +x mini-bin && ./mini-bin; echo "exit=$?"
+exit=0
+```
+
+Notes:
+
+- Blood does not need an NDK directory layout when `BLOOD_CC` points at Termux's
+  Clang; it compiled, linked, and produced a runnable Bionic executable.
+- The resulting binary reports "for Android 30, built by NDK r29" because
+  Termux's Clang/ndk-sysroot package supplies the platform headers/crt objects;
+  Blood's requested `android28` triple does not change the platform notes that
+  Termux's sysroot writes.
+- Two **non-fatal** cache warnings appear (the build still succeeds and uses
+  the local store):
+  1. `shared object cache lease unavailable for .../.cache/blood/objs; using
+     local store`
+  2. `automatic cache prune skipped: permission denied opening cache root:
+     .../.cache/blood`
+
+  They point at the object-cache safe-root/prune path under Termux's home
+  directory (possibly related to Android's `/data/data` symlink or lock-file
+  handling). The simple cache check path works; these should be investigated
+  separately because they only disable cross-invocation object reuse and
+  automatic pruning on-device.
+
 ## Findings from the port
 
 1. **Std-store is tied to the compiler binary identity.** `sysroot.k2`'s
@@ -206,9 +257,10 @@ On a real Android phone running Termux with release `exp1`:
 
 - Building and running the compiler in a glibc userland such as the Android 16
   Linux Terminal Debian VM using the existing `linux-arm64` build.
-- Building on-device with Termux Clang (`BLOOD_CC=$PREFIX/bin/clang`) or a
-  Bionic NDK-like toolchain; sealing an `android-arm64` std-store with the
-  Android compiler and running `blood test --engine vm` with it.
+- Sealing an `android-arm64` std-store with the Android compiler on-device
+  (`blood build --std-store DIR` from a Blood checkout) and running
+  `blood check`/`blood test --engine vm` on std-using packages with it.
 - Building an Android `.so`/APK from the Bionic compiler on-device.
+- Resolving the two non-fatal on-device object-cache warnings above.
 - Release CI for an `android-arm64` archive, installer detection, and API-level
   targeting.
