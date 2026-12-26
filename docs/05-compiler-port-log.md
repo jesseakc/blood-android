@@ -103,10 +103,12 @@ Test-only QEMU quirks (not Blood bugs):
    the full std source from scratch under TCG exceeded 10 minutes).
 3. **NDK Linux arm64 host tools exist only in NDK r31-beta1 so far** and use
    the `linux-arm64` prebuilt tag. Stable r28c/r30 NDKs ship x86-64 Linux host
-   tools only. The NDK's Linux arm64 `clang`/`ld.lld` are **glibc** binaries, so
-   they fit glibc arm64 userlands (a Linux arm64 desktop, the Android 16
-   Linux Terminal Debian VM, or proot-distro Ubuntu) rather than running
-   directly on Bionic/Termux.
+   tools only. The NDK's Linux arm64 `clang-23` is a statically linked Linux
+   PIE (musl runtime, `RUNPATH` includes `aarch64-unknown-linux-musl`; there is
+   no Bionic-style `/system/bin/linker64` interpreter), so it fits Linux arm64
+   userlands (a Linux arm64 desktop, the Android 16 Linux Terminal Debian VM,
+   or proot-distro Ubuntu) rather than running directly on Bionic/Termux,
+   which needs a Bionic toolchain such as Termux Clang.
 4. **API level canonicalization is still fixed at 28.** The patch works around
    the four missing symbols instead of making `android<N>` carry the API level
    into the canonical triple; that remains a separate improvement.
