@@ -1,10 +1,16 @@
 # Compiler port log: building and running Blood on Android ARM64
 
 **Status (December 2026):** an experimental patch now builds the Blood compiler
-as a native `android-arm64` (Bionic) executable and it runs a real compiler
+as a native `android-arm64` (Bionic) executable. It runs a real compiler
 command inside an Android 14 ARM64 Bionic userland under QEMU user-mode on an
-x86-64 host. It has **not** yet been run on a physical phone or used to compile
-a program on-device (see [Not yet verified](#not-yet-verified)).
+x86-64 host, and the first release binary has been run on a physical phone
+in Termux (`blood --version` reported `host aarch64-unknown-linux-android28`).
+The first on-device `blood check` exposed two more Bionic/Termux bugs
+(`faccessat(AT_EACCESS)` and hardcoded `/tmp`); both are fixed in the patch
+and in release `exp2`, and `blood check` now succeeds in the QEMU Bionic
+environment **without** any test shim. It has **not** yet completed
+`blood check` on the physical phone with the fixed build, nor compiled a
+program on-device (see [Not yet verified](#not-yet-verified)).
 
 The patch is in [`patches/blood-android-host.patch`](../patches/blood-android-host.patch).
 It was developed against a Blood `dev` checkout from December 2026 that
@@ -46,6 +52,9 @@ built by NDK r28c (13676358), stripped
 | `compiler/drive_core/toolchain/update.blood` | `toolchain_update_exec_with_cpu` uses the `android-arm64` update key on Bionic. |
 | `compiler/drive_core/toolchain/android_ndk.blood` | `android_ndk_host_tag(.Linux)` is arch-aware: `linux-arm64` on AArch64 Linux, `linux-x86_64` otherwise. Confirmed: NDK r31-beta1's Linux arm64 archive uses `toolchains/llvm/prebuilt/linux-arm64`. |
 | `compiler/drive_core/toolchain/link_toolchain_tests.blood` | NDK discovery test expects the host-arch-appropriate Linux tag. |
+| `std/os/fd/cpath.blood` | `faccessat_cpath_raw` retries with flags `0` when a nonzero-flag `faccessat` returns `EINVAL` on Bionic. Bionic's wrapper rejects `AT_EACCESS` outright; Android apps run with real and effective IDs equal, so the fallback preserves the intended check. |
+| `compiler/dev/worker.blood` | `private_worker_dir_path` on Bionic uses `$TMPDIR` (Termux sets it to `$PREFIX/tmp`), then `$PREFIX/tmp`, failing closed if neither is an absolute path. Desktop POSIX keeps `/tmp/$prefix-$uid`. |
+| `compiler/drive/daemon/server.blood` | Daemon endpoint validation compares against the resolved `private_worker_dir_path("bloodd")` instead of the hardcoded `/tmp/bloodd-$uid`. |
 
 ## Runtime smoke test without a phone
 
@@ -77,15 +86,57 @@ Results with `proot -q qemu-aarch64 -R <android-root> ...`:
     native target to `android-arm64` instead of asking for an x86-64 Linux
     toolchain.
 
-Test-only QEMU quirks (not Blood bugs):
+QEMU notes:
 
-- `faccessat(..., AT_EACCESS)` returns `EINVAL` under `qemu-aarch64` 10.2.1,
-  which Blood's cache-directory permission check uses. A tiny ARM64
-  `LD_PRELOAD` shim forwarding `faccessat` to raw `faccessat2` (syscall 439)
-  worked around it for this smoke test. Real Android/Bionic does not have this
-  limitation.
-- A mismatch look-alike warning from `linker64` about missing
-  `/linkerconfig/ld.config.txt` is harmless in this minimal root.
+- The early smoke test used a tiny ARM64 `LD_PRELOAD` shim forwarding
+  `faccessat` to raw `faccessat2` (syscall 439). That was initially assumed to
+  be a QEMU quirk, but the physical Termux run exposed the same `EINVAL`:
+  Bionic's `faccessat` wrapper itself rejects every nonzero flag (confirmed by
+  disassembling `libc.so`; it returns `EINVAL` before reaching the kernel).
+  After the patch, the smoke test runs **without** the shim.
+- A linker warning about missing `/linkerconfig/ld.config.txt` is harmless in
+  this minimal root.
+
+## Field notes from the first physical Termux run
+
+On a real Android phone running Termux with release `exp1`:
+
+- Download (41.93 MiB), SHA-256 (`76622f...601bc`) matched.
+- `./blood-0.0.23-android-arm64 --version` printed:
+
+  ```text
+  blood 0.0.23
+  store     #ce5d0f30
+  host      aarch64-unknown-linux-android28
+  ```
+
+  This confirmed the compiler runs natively on Bionic and that
+  `std.os.bionic()` correctly identifies the host as Android.
+
+- Running `BLOOD_STD_STORE=0 ./blood-0.0.23-android-arm64 check` in a minimal
+  package failed with:
+
+  ```text
+  error: cache path "/tmp/blood-cache-10350" is not usable: stat private directory failed
+  ```
+
+  Root causes found in the compiler source:
+
+  1. `std.os.faccessat` was called with `AT_EACCESS` to validate the private
+     cache directory. Bionic's `faccessat` wrapper returns `EINVAL` for any
+     nonzero flags, so `$HOME/.cache/blood` was rejected as "parent directory
+     is not writable" and Blood fell back to its temporary cache candidate.
+  2. `blood.dev.private_worker_dir_path` hardcodes `/tmp/$prefix-$uid` on
+     POSIX. Android/Termux has no `/tmp`, so creating the fallback cache/lock
+     directory failed with `stat private directory failed`.
+
+  Fixes: retry `faccessat` with flags `0` on Bionic `EINVAL`; use `$TMPDIR`
+  (or `$PREFIX/tmp`) for private worker/lock directories on Bionic; align the
+  daemon endpoint validation with the resolved worker directory.
+
+- After the fix, the QEMU Bionic smoke test with a fresh `HOME` and `TMPDIR`
+  (and no `LD_PRELOAD` shim) creates `$HOME/.cache/blood`, returns
+  `ok: check`, and shows `build` defaulting to `android-arm64`.
 
 ## Findings from the port
 
@@ -118,22 +169,29 @@ Test-only QEMU quirks (not Blood bugs):
 
 ## Host regression checks run with the patch
 
-- `blood check compiler/drive_core/ std/` → `ok: check`.
+- `blood check compiler/drive_core/ std/` and
+  `blood check compiler/drive_core/ std/ compiler/dev/ compiler/drive/daemon/`
+  → `ok: check`.
 - `std/perf_tests.blood`: 49 passed.
 - `std/sys/fs/os_tests.blood`: 8 passed.
+- `std/os/fd_tests.blood` (includes `access_bytes` cases): 33 passed.
 - `compiler/drive_core/toolchain/manage_tests.blood`: 56 passed.
 - `compiler/drive_core/toolchain/update_tests.blood`: 24 passed.
 - `compiler/drive_core/toolchain/link_toolchain_tests.blood`: 46 passed.
 - Patched compiler self-build for Linux x86-64: succeeds, ~7.1 GB peak RSS.
+- Patched compiler cross-build for Android ARM64: succeeds, ~8.7 GB peak RSS,
+  ~1 min on 12 desktop cores; 43,978,512-byte PIE executable.
 
 ## Not yet verified
 
-- Building and running the compiler on a physical Android phone (Termux with
-  Termux Clang, or a glibc userland such as the Android 16 Linux Terminal
-  Debian VM using the existing `linux-arm64` build).
-- Sealing an `android-arm64` std-store with the Android compiler and running
-  `blood test --engine vm` with it on-device.
-- Building an Android `.so`/APK from the Bionic compiler on-device (needs a
-  Bionic-runnable NDK-like Clang/sysroot or a Termux Clang adapter).
+- Running `blood check` on the physical phone with the fixed `exp2` binary
+  (the first build, `exp1`, ran `--version` on-device; its `check` hit the
+  cache bug fixed in `exp2`).
+- Building and running the compiler in a glibc userland such as the Android 16
+  Linux Terminal Debian VM using the existing `linux-arm64` build.
+- Building on-device with Termux Clang (`BLOOD_CC=$PREFIX/bin/clang`) or a
+  Bionic NDK-like toolchain; sealing an `android-arm64` std-store with the
+  Android compiler and running `blood test --engine vm` with it.
+- Building an Android `.so`/APK from the Bionic compiler on-device.
 - Release CI for an `android-arm64` archive, installer detection, and API-level
   targeting.

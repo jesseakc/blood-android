@@ -9,9 +9,12 @@ Ordered by value for a phone-first workflow. Items map to findings in
 > detection, `android-arm64` toolchain/update keys, and arch-aware NDK host
 > tags. The compiler builds for `android-arm64` and runs under an Android 14
 > Bionic userland in QEMU (see
-> [`05-compiler-port-log.md`](05-compiler-port-log.md)). Still open: physical
-> device testing, an on-device std-store/toolchain, release CI/asset and
-> installer support, API-level targeting, APK packaging, and an on-device UI.
+> [`05-compiler-port-log.md`](05-compiler-port-log.md)). First physical Termux
+> run confirmed `--version` and `host aarch64-unknown-linux-android28`; it also
+> exposed Bionic `faccessat(AT_EACCESS)` and hardcoded-`/tmp` cache bugs, fixed
+> in the patch and in release `exp2`. Still open: physical-device `check` with
+> `exp2`, an on-device std-store/toolchain, release CI/asset and installer
+> support, API-level targeting, APK packaging, and an on-device UI.
 
 ## 1. Make Blood aware of Android as a host
 

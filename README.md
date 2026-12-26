@@ -9,9 +9,11 @@ Notes, setup guides, and field findings for using an Android phone as a
 > re-run on physical phones yet. Corrections and PRs are welcome.
 >
 > **Prebuilt compiler:** experimental `android-arm64` binary in pre-release
-> `v0.0.23-android-arm64-exp1` on the Releases page
-> (SHA-256 `76622f795d9cc8fa2ebd343a198990c13cc29e6106a0ec558e86284aa5e601bc`);
+> `v0.0.23-android-arm64-exp2` on the Releases page
+> (SHA-256 `22c0993c15f8f5449a58fba7f9e9a998b3be902cc9231b23a0178275040a7005`);
 > see [`docs/06-binary-release.md`](docs/06-binary-release.md).
+> `exp2` fixes the cache-directory and `/tmp` issues found during the first
+> physical Termux run of `exp1`.
 
 ## What's in here
 
@@ -47,9 +49,12 @@ Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
 - With [`patches/blood-android-host.patch`](patches/blood-android-host.patch),
   the compiler builds as a 44 MB AArch64 Android 28 PIE executable, runs under
   an Android 14 ARM64 Bionic userland in QEMU (`blood --version`,
-  `blood check` on a minimal package), and defaults its native target to
-  `android-arm64`. Host tests for the changed areas pass. Not yet run on a
-  physical phone or used to compile a program on-device; see
+  `blood check` on a minimal package without a test shim), and defaults its
+  native target to `android-arm64`. Host tests for the changed areas pass.
+  The first release binary also ran `--version` natively on a physical phone
+  in Termux (`host aarch64-unknown-linux-android28`); that run found the
+  `faccessat(AT_EACCESS)` and hardcoded-`/tmp` cache bugs, fixed in `exp2`.
+  Not yet used to compile a program on-device; see
   [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
 - Windows and macOS hosts are untested here; the Blood docs list macOS arm64,
   Linux x86-64-v3, Linux arm64, and experimental Windows x86-64 hosts.

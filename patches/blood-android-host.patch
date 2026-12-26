@@ -1,6 +1,6 @@
-From db581b48c8db1af991be6b9ba15ae6462bc63158 Mon Sep 17 00:00:00 2001
+From 0cb702909c32119cb54409c62dd373af930897a9 Mon Sep 17 00:00:00 2001
 From: blood-android contributors <blood-android@users.noreply.github.com>
-Date: Sat, 26 Dec 2026 12:28:17 -0600
+Date: Sat, 26 Dec 2026 13:23:13 -0600
 Subject: [PATCH] Support Android/Bionic as a compiler host
 
 - std.os.bionic(): detect Bionic at runtime via android_set_abort_message
@@ -9,19 +9,58 @@ Subject: [PATCH] Support Android/Bionic as a compiler host
 - physical_host_target(): identify Bionic arm64 as ANDROID_ARM64
 - toolchain_host_platform/update: use android-arm64 release assets on Bionic
 - android_ndk_host_tag: pick linux-arm64 prebuilt dir on arm64 Linux hosts
+- faccessat: retry with flags 0 on Bionic EINVAL (Bionic rejects AT_EACCESS;
+  apps run with real and effective IDs equal)
+- private worker directories: use TMPDIR (or PREFIX/tmp) on Bionic instead
+  of the nonexistent /tmp; daemon endpoint validation matches
 ---
- compiler/dev_x64/arena.blood                  | 10 +++++---
+ compiler/dev/worker.blood                     | 16 ++++++++++-
+ compiler/dev_x64/arena.blood                  | 10 ++++---
+ compiler/drive/daemon/server.blood            |  7 +++--
  compiler/drive_core/host.blood                |  3 +++
- .../drive_core/toolchain/android_ndk.blood    | 11 ++++++---
+ .../drive_core/toolchain/android_ndk.blood    | 11 +++++---
  .../toolchain/link_toolchain_tests.blood      |  2 +-
  compiler/drive_core/toolchain/manage.blood    |  9 ++++---
  compiler/drive_core/toolchain/update.blood    |  2 +-
  compiler/emit/libllvm/os.blood                |  9 ++++---
- std/os.blood                                  | 18 ++++++++++++++
- std/perf.blood                                | 21 +++++++++++++---
- std/sys/fs/os.blood                           | 24 ++++++++++++++-----
- 10 files changed, 86 insertions(+), 23 deletions(-)
+ std/os.blood                                  | 18 +++++++++++++
+ std/os/fd/cpath.blood                         | 27 ++++++++++++++++---
+ std/perf.blood                                | 21 ++++++++++++---
+ std/sys/fs/os.blood                           | 24 ++++++++++++-----
+ 13 files changed, 130 insertions(+), 29 deletions(-)
 
+diff --git a/compiler/dev/worker.blood b/compiler/dev/worker.blood
+index 497a0794..2cc8b559 100644
+--- a/compiler/dev/worker.blood
++++ b/compiler/dev/worker.blood
+@@ -138,12 +138,26 @@ pub fn ensure_private_dir(dir: str) -> str needs { std.os.Libc } fails { Fallbac
+ }
+ 
+ /// Resolve `/tmp/$prefix-$uid` (`windows_worker_dir_path` on Windows) without creating or
+-/// checking the directory.
++/// checking the directory. A Bionic (Android) process has no `/tmp`: use `$TMPDIR` (Termux sets
++/// it to `$PREFIX/tmp`), else `$PREFIX/tmp`, and fail closed when neither is an absolute path.
+ pub fn private_worker_dir_path(prefix: str) -> str fails { Fallback } {
+     if std.os.target_os() == 2 { return windows_worker_dir_path(prefix)? }
+     if std.os.target_os() > 1 { fail Fallback { reason: "POSIX worker directory required" } }
+     if !is_safe_leaf_part(prefix) { fail Fallback { reason: "worker directory prefix is invalid" } }
+     let uid = checked_worker_uid()?
++    if std.os.bionic() {
++        let raw_tmp = provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? ""
++        let tmp = strip_trailing_slashes(raw_tmp.trim())
++        if tmp != "" && tmp != "/" && std.path.is_abs_in(.Posix, tmp) {
++            return "$tmp/$prefix-$uid"
++        }
++        let raw_prefix = provide { std.sys.SystemEnv } { std.sys.Env.var("PREFIX") } ?? ""
++        let pfx = strip_trailing_slashes(raw_prefix.trim())
++        if pfx != "" && pfx != "/" && std.path.is_abs_in(.Posix, pfx) {
++            return "$pfx/tmp/$prefix-$uid"
++        }
++        fail Fallback { reason: "TMPDIR is not set to an absolute directory" }
++    }
+     "/tmp/$prefix-$uid"
+ }
+ 
 diff --git a/compiler/dev_x64/arena.blood b/compiler/dev_x64/arena.blood
 index 38da3539..ec634f11 100644
 --- a/compiler/dev_x64/arena.blood
@@ -54,6 +93,25 @@ index 38da3539..ec634f11 100644
              catch { std.os.Errno { code } => fail decline("memfd_create: $code") }
          }
      }
+diff --git a/compiler/drive/daemon/server.blood b/compiler/drive/daemon/server.blood
+index ff1b195b..303264a9 100644
+--- a/compiler/drive/daemon/server.blood
++++ b/compiler/drive/daemon/server.blood
+@@ -713,9 +713,12 @@ priv fn daemon_validate_endpoint_path(endpoint: str, own_ino: u64) -> bool needs
+     let dir = endpoint[0u64..split_at].clone()
+     let stem = endpoint[(split_at + 1u64)..endpoint.len()]
+     if !daemon_is_hex_stem(stem) { return false }
+-    let fallback_dir = "/tmp/bloodd-$uid"
++    let fallback_dir = match (try blood.dev.private_worker_dir_path("bloodd")) {
++        .Ok(d) => d,
++        .Err(blood.dev.Fallback { .. }) => "",
++    }
+     let xdg = std.text.trim(provide { std.sys.Env.Snapshot } { std.sys.Env.var("XDG_RUNTIME_DIR") } ?? "")
+-    let dir_ok = if dir == fallback_dir {
++    let dir_ok = if fallback_dir != "" && dir == fallback_dir {
+         daemon_is_private_dir_owned(fallback_dir, uid)
+     } else if xdg != "" && dir == "$xdg/bloodd" {
+         daemon_is_private_dir_owned(xdg, uid) && daemon_is_private_dir_owned(dir, uid)
 diff --git a/compiler/drive_core/host.blood b/compiler/drive_core/host.blood
 index 40e3e7e3..cb133155 100644
 --- a/compiler/drive_core/host.blood
@@ -180,7 +238,7 @@ index a097049b..b120a98d 100644
          let laddr: u64 = std.rt.atomic_load_at<u64>(lm, std.sync.Ordering.Relaxed)
          if laddr == 0u64 { Option.None } else { Option.Some(laddr) }
 diff --git a/std/os.blood b/std/os.blood
-index 68b3da83..d5b1c865 100644
+index 68b3da83..97836ce2 100644
 --- a/std/os.blood
 +++ b/std/os.blood
 @@ -41,6 +41,24 @@ priv fn os_from_tag(tag: u8) -> std.os.Os {
@@ -190,7 +248,7 @@ index 68b3da83..d5b1c865 100644
 +/// Runtime probe for Android's Bionic libc (`libc.so` marker symbol). Kept separate from
 +/// `@target(os = ...)` because Android shares the Linux target tag.
 +@target(os: "linux")
-+priv extern service AndroidLibcProbe {
++priv shareable extern service AndroidLibcProbe {
 +    fn dlsym(handle: u64, name: str) -> u64 = "dlsym";
 +}
 +
@@ -208,6 +266,47 @@ index 68b3da83..d5b1c865 100644
  /// Whether this build targets macOS (`std.os.target() is .MacOs`). Callers guarding
  /// `@target(os: "macos")` foreign ops should branch directly on `std.os.target() is .MacOs`
  /// (or `== .MacOs`, `!= .MacOs`, or `match std.os.target()`) so `prune_target_blocks` cuts the
+diff --git a/std/os/fd/cpath.blood b/std/os/fd/cpath.blood
+index 59ebb65c..057d9862 100644
+--- a/std/os/fd/cpath.blood
++++ b/std/os/fd/cpath.blood
+@@ -109,12 +109,33 @@ priv fn std.os.fstatat_cpath_raw(raw_dir: i32, p: RawCPath, mut st: std.sys.CSta
+     }
+ }
+ 
++priv fn std.os.faccessat_cpath_try(raw_dir: i32, p: RawCPath, mode: i32, flags: i32) -> Result<i32, std.os.Errno> {
++    provide { std.os.FdAtSys } {
++        try {
++            Result.Ok(retry_fdat_eintr<i32>(|| { try std.os.FdAtSys.faccessat_cpath(raw_dir, p, mode, flags) })?)
++        } catch {
++            std.os.Errno { code } => Result.Err(std.os.Errno { code }),
++        }
++    }
++}
++
+ priv fn std.os.faccessat_cpath_raw(raw_dir: i32, p: RawCPath, mode: i32, flags: i32) -> bool fails { std.os.Errno } {
+     if std.os.target() is .Windows | .Wasm { fail std.os.Errno { code: std.os.ENOSYS } }
+-    provide { std.os.FdAtSys } {
+-        let _ = retry_fdat_eintr<i32>(|| { try std.os.FdAtSys.faccessat_cpath(raw_dir, p, mode, flags) })?
++    match std.os.faccessat_cpath_try(raw_dir, p, mode, flags) {
++        .Ok(_) => true,
++        .Err(std.os.Errno { code }) => {
++            // Android Bionic's faccessat wrapper rejects every nonzero flag with EINVAL.
++            // Android apps run with real and effective IDs equal, so retry with flags 0.
++            if code == std.os.EINVAL && flags != 0 && std.os.bionic() {
++                match std.os.faccessat_cpath_try(raw_dir, p, mode, 0) {
++                    .Ok(_) => true,
++                    .Err(std.os.Errno { code: code2 }) => fail std.os.Errno { code: code2 },
++                }
++            } else {
++                fail std.os.Errno { code }
++            }
++        }
+     }
+-    true
+ }
+ 
+ priv fn std.os.unlinkat_cpath_raw(raw_dir: i32, p: RawCPath, flags: i32) fails { std.os.Errno } {
 diff --git a/std/perf.blood b/std/perf.blood
 index f11f5597..a921c14f 100644
 --- a/std/perf.blood

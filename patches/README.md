@@ -8,7 +8,10 @@ checkout. They are not yet upstreamed.
 Allows `blood.drive.main` to build as a native `android-arm64` (Bionic)
 compiler executable and makes the compiler treat a Bionic process as an
 Android host (`ANDROID_ARM64` native target, `android-arm64` toolchain/update
-keys, arch-aware NDK host tag).
+keys, arch-aware NDK host tag). Also works around missing Bionic libc symbols
+(`getloadavg`, `copy_file_range`, `memfd_create`, `dlinfo`), routes private
+worker/lock directories through `$TMPDIR` on Android, and lets Bionic's
+`faccessat` reject/retry `AT_EACCESS` with flags `0`.
 
 Developed against Blood `dev` (December 2026, reports version `0.0.23`).
 Apply from the root of a Blood checkout on a new branch:

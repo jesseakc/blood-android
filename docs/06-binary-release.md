@@ -3,10 +3,16 @@
 A prebuilt Android ARM64 compiler is published as a pre-release on this
 repository's Releases page:
 
-- Release tag: `v0.0.23-android-arm64-exp1`
-- Asset: `blood-0.0.23-android-arm64` (43,976,784 bytes)
+- Release tag: `v0.0.23-android-arm64-exp2` (supersedes `exp1`)
+- Asset: `blood-0.0.23-android-arm64` (43,978,512 bytes)
 - Checksum asset: `SHA256SUMS.txt`
-- SHA-256: `76622f795d9cc8fa2ebd343a198990c13cc29e6106a0ec558e86284aa5e601bc`
+- SHA-256: `22c0993c15f8f5449a58fba7f9e9a998b3be902cc9231b23a0178275040a7005`
+
+`exp2` fixes the two Termux/Bionic bugs found by the first physical-device
+test of `exp1`: Bionic `faccessat` rejecting `AT_EACCESS` with `EINVAL` (cache
+directory validation fell back to `/tmp`), and `/tmp` being hardcoded for
+private worker/lock directories even though Android has no `/tmp`. See
+[`05-compiler-port-log.md`](05-compiler-port-log.md#field-notes-from-the-first-physical-termux-run).
 
 ## What it is
 
@@ -26,13 +32,17 @@ repository's Releases page:
 
 ## Verified before publishing
 
-- Runs under an Android 14 ARM64 Bionic userland (AOSP arm64 system image,
-  QEMU user-mode): `--version`, `blood check` on
-  [`examples/mini-no-std/`](../examples/mini-no-std/) with `BLOOD_STD_STORE=0`,
-  and default native target `android-arm64`.
+- `exp1` was downloaded and run on a physical Android phone in Termux:
+  SHA-256 matched and `--version` printed
+  `host aarch64-unknown-linux-android28`.
+- `exp2` runs under an Android 14 ARM64 Bionic userland (AOSP arm64 system
+  image, QEMU user-mode + proot) **without a test shim**: fresh `HOME` cache
+  created, `blood check` on [`examples/mini-no-std/`](../examples/mini-no-std/)
+  with `BLOOD_STD_STORE=0` returned `ok: check`, and `blood build` without
+  `--target` reported the Android NDK missing message.
 - Downloading the release asset reproduces the same SHA-256.
-- Not yet run on a physical phone; no `std-store` is bundled (see
-  [`05-compiler-port-log.md`](05-compiler-port-log.md)).
+- `exp2` has not yet been re-run on the physical phone; no `std-store` is
+  bundled (see [`05-compiler-port-log.md`](05-compiler-port-log.md)).
 
 ## Safety audit of the binary
 
