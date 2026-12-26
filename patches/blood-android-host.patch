@@ -1,6 +1,6 @@
-From bfe10fbd795093d73094bef2d0d632c4e890563b Mon Sep 17 00:00:00 2001
+From f2899bead973f5fa3cff83c0e116f2ec73efcf0c Mon Sep 17 00:00:00 2001
 From: blood-android contributors <blood-android@users.noreply.github.com>
-Date: Sat, 26 Dec 2026 13:51:36 -0600
+Date: Sat, 26 Dec 2026 14:06:55 -0600
 Subject: [PATCH] Support Android/Bionic as a compiler host
 
 - std.os.bionic(): detect Bionic at runtime via android_set_abort_message
@@ -13,25 +13,26 @@ Subject: [PATCH] Support Android/Bionic as a compiler host
   apps run with real and effective IDs equal)
 - private worker directories: use TMPDIR (or PREFIX/tmp) on Bionic instead
   of the nonexistent /tmp; daemon endpoint validation matches
-- cache safe-root verification: fall back to O_PATH on Linux EACCES so
-  execute-only ancestors (Android /data/data is 0711) work; fixes object
-  cache lease and automatic prune on Termux
+- cache safe-root verification: fall back to O_PATH on Linux EACCES for both
+  the root open and child components, so execute-only ancestors (Android
+  /data/data is 0711) and the unreadable root work; fixes object cache lease
+  and automatic prune on Termux
 ---
- compiler/dev/worker.blood                     | 16 ++++++-
- compiler/dev_x64/arena.blood                  | 10 ++--
- compiler/drive/cache/safe_fs.blood            | 48 +++++++++++++++----
- compiler/drive/daemon/server.blood            |  7 ++-
- compiler/drive_core/host.blood                |  3 ++
- .../drive_core/toolchain/android_ndk.blood    | 11 +++--
+ compiler/dev/worker.blood                     | 16 +++-
+ compiler/dev_x64/arena.blood                  | 10 ++-
+ compiler/drive/cache/safe_fs.blood            | 75 ++++++++++++++++---
+ compiler/drive/daemon/server.blood            |  7 +-
+ compiler/drive_core/host.blood                |  3 +
+ .../drive_core/toolchain/android_ndk.blood    | 11 ++-
  .../toolchain/link_toolchain_tests.blood      |  2 +-
- compiler/drive_core/toolchain/manage.blood    |  9 ++--
+ compiler/drive_core/toolchain/manage.blood    |  9 ++-
  compiler/drive_core/toolchain/update.blood    |  2 +-
- compiler/emit/libllvm/os.blood                |  9 ++--
- std/os.blood                                  | 18 +++++++
- std/os/fd/cpath.blood                         | 27 +++++++++--
- std/perf.blood                                | 21 ++++++--
- std/sys/fs/os.blood                           | 24 +++++++---
- 14 files changed, 169 insertions(+), 38 deletions(-)
+ compiler/emit/libllvm/os.blood                |  9 ++-
+ std/os.blood                                  | 18 +++++
+ std/os/fd/cpath.blood                         | 27 ++++++-
+ std/perf.blood                                | 21 +++++-
+ std/sys/fs/os.blood                           | 24 ++++--
+ 14 files changed, 195 insertions(+), 39 deletions(-)
 
 diff --git a/compiler/dev/worker.blood b/compiler/dev/worker.blood
 index 497a0794..2cc8b559 100644
@@ -98,10 +99,10 @@ index 38da3539..ec634f11 100644
          }
      }
 diff --git a/compiler/drive/cache/safe_fs.blood b/compiler/drive/cache/safe_fs.blood
-index 111b1d7b..bd3515b5 100644
+index 111b1d7b..a8b7b134 100644
 --- a/compiler/drive/cache/safe_fs.blood
 +++ b/compiler/drive/cache/safe_fs.blood
-@@ -54,23 +54,53 @@ priv fn hc_dir_fd_stat_owned_by(
+@@ -54,23 +54,78 @@ priv fn hc_dir_fd_stat_owned_by(
      st
  }
  
@@ -109,6 +110,31 @@ index 111b1d7b..bd3515b5 100644
 +/// permission only, allowing execute-only ancestors (Android's `/data/data` is `0711`) while
 +/// still supporting `fstat` and `*at` operations on the descriptor.
 +priv const HC_LINUX_O_PATH: i32 = 0x200000i32
++
++/// Opens directory `path` with `O_RDONLY | O_NOFOLLOW | O_DIRECTORY`, or with `O_PATH` on
++/// Linux when that fails with `EACCES` (an execute-only ancestor, or an unreadable root as on
++/// Android). Never follows a trailing symlink.
++priv fn hc_open_dir_path_fallback(path: str) -> Result<std.os.DirFd, std.os.Errno> needs { std.os.Libc } {
++    try {
++        Result.Ok(std.os.DirFd.open_dir_nofollow(path)?)
++    } catch {
++        std.os.Errno { code } => {
++            if code == std.os.EACCES && std.os.linux() {
++                let opened: Result<std.os.Fd, std.os.Errno> = try {
++                    Result.Ok(std.os.open(path, HC_LINUX_O_PATH | std.os.o_directory() | std.os.o_nofollow() | std.os.O_CLOEXEC, 0u32)?)
++                } catch {
++                    std.os.Errno { code: code2 } => Result.Err(std.os.Errno { code: code2 }),
++                };
++                match opened {
++                    .Ok(fd) => Result.Ok(std.os.DirFd.from_raw(std.os.into_raw(move fd))),
++                    .Err(std.os.Errno { code: code2 }) => Result.Err(std.os.Errno { code: code2 }),
++                }
++            } else {
++                Result.Err(std.os.Errno { code })
++            }
++        }
++    }
++}
 +
 +/// Opens `part` under `parent` through `O_PATH | O_NOFOLLOW | O_DIRECTORY` when an ordinary
 +/// `O_RDONLY` directory open is refused with `EACCES`. Verifies the entry is a real directory
@@ -164,6 +190,15 @@ index 111b1d7b..bd3515b5 100644
          }
      }
      opened
+@@ -211,7 +266,7 @@ priv fn hc_open_path_nofollow(path: str) -> std.os.DirFd needs { std.os.Libc } f
+     }
+     let abs = path.byte(0u64) == '/'
+     let root_slice = if abs { "/" } else { "." }
+-    let cur = std.os.DirFd.open_dir_nofollow(root_slice)?
++    let cur = hc_open_dir_path_fallback(root_slice)?
+     errdefer std.os.DirFd.close_quiet(move cur)
+     let at: u64 = if abs { 1u64 } else { 0u64 }
+     while at < path.len() {
 diff --git a/compiler/drive/daemon/server.blood b/compiler/drive/daemon/server.blood
 index ff1b195b..303264a9 100644
 --- a/compiler/drive/daemon/server.blood

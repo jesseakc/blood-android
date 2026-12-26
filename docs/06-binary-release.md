@@ -3,19 +3,21 @@
 A prebuilt Android ARM64 compiler is published as a pre-release on this
 repository's Releases page:
 
-- Release tag: `v0.0.23-android-arm64-exp3` (supersedes `exp2` and `exp1`)
-- Asset: `blood-0.0.23-android-arm64` (43,978,896 bytes)
+- Release tag: `v0.0.23-android-arm64-exp4` (supersedes `exp3`, `exp2`, `exp1`)
+- Asset: `blood-0.0.23-android-arm64` (43,979,152 bytes)
 - Checksum asset: `SHA256SUMS.txt`
-- SHA-256: `8753955c475f6630822be736358dde09cf9c2d729f699071d6ae0320e55927f4`
+- SHA-256: `6263f76dcfcc2f41636a64a8a2124b70ed71961a226dc4b31d6c1c0c54944e9b`
 
 `exp2` fixed the two Termux/Bionic bugs found by the first physical-device
 test of `exp1`: Bionic `faccessat` rejecting `AT_EACCESS` with `EINVAL` (cache
 directory validation fell back to `/tmp`), and `/tmp` being hardcoded for
 private worker/lock directories even though Android has no `/tmp`.
-`exp3` adds an `O_PATH` fallback in cache safe-root verification so
-execute-only ancestors (`/data/data` is `0711` on Android) no longer cause the
-object-cache lease and automatic-prune warnings; it was verified on a host with
-an execute-only ancestor and is pending confirmation on the physical phone.
+`exp3` added an `O_PATH` fallback for child components in cache safe-root
+verification, but the phone still warned; a device probe showed `open("/",
+O_RDONLY|O_DIRECTORY|...)` itself returns `EACCES` there. `exp4` adds the
+`O_PATH` fallback to the root open too; a second probe confirmed the `O_PATH`
+walk from `/` down to `~/.cache/blood` succeeds on the phone. Final on-device
+confirmation of `exp4` is pending.
 See
 [`05-compiler-port-log.md`](05-compiler-port-log.md#field-notes-from-the-first-physical-termux-run).
 
@@ -62,9 +64,14 @@ See
   ELF arm64 shared object, `SONAME libandroid_smoke.so`, `NEEDED libdl.so` and
   `libc.so`) with Termux Clang and the on-device std-store; `llvm-nm` showed
   `ANativeActivity_onCreate`, `JNI_OnLoad`, and `android_smoke_add` exported.
-- `exp3`: `O_PATH` cache fix verified on a Linux host with `BLOOD_CACHE_DIR`
-  under an execute-only (`0111`) ancestor (same condition as `/data/data`):
-  no warnings and `objs/` created. Not yet re-run on the physical phone.
+- `exp3`: `O_PATH` child fallback verified on a Linux host with
+  `BLOOD_CACHE_DIR` under an execute-only (`0111`) ancestor (same condition as
+  `/data/data`): no warnings and `objs/` created. On the physical phone it
+  still warned because `open("/", O_RDONLY|...)` itself fails with `EACCES`.
+- `exp4`: adds the `O_PATH` fallback to the root open. A native probe on the
+  physical phone confirmed the `O_PATH` walk from `/` through
+  `data/data/com.termux/files/home/.cache/blood` all return valid fds. Final
+  on-device build confirmation (no warnings, `objs/` created) is pending.
 - Downloading the release asset reproduces the same SHA-256.
 - No `std-store` is bundled (see
   [`05-compiler-port-log.md`](05-compiler-port-log.md)).

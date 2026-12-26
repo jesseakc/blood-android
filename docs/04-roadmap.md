@@ -19,8 +19,9 @@ Ordered by value for a phone-first workflow. Items map to findings in
 > the phone; `blood test --engine vm` passed on-device (`1 passed`); and
 > `examples/jni-smoke/` built a valid ARM64 `libandroid_smoke.so` on-device
 > with the expected exported symbols. The cache-lease/prune warnings were
-> traced to Android's `0711` `/data/data` ancestor and fixed with an `O_PATH`
-> fallback in `exp3` (host-verified; phone confirmation pending). Still open:
+> traced to Android's `0711` `/data/data` ancestor and unreadable `/`, and
+> fixed with an `O_PATH` fallback (root + children) in `exp4` (host- and
+> probe-verified on the phone; final build confirmation pending). Still open:
 > release CI/asset and installer support, API-level targeting, APK packaging,
 > and an on-device UI.
 

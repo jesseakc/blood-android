@@ -9,13 +9,13 @@ Notes, setup guides, and field findings for using an Android phone as a
 > re-run on physical phones yet. Corrections and PRs are welcome.
 >
 > **Prebuilt compiler:** experimental `android-arm64` binary in pre-release
-> `v0.0.23-android-arm64-exp3` on the Releases page
-> (SHA-256 `8753955c475f6630822be736358dde09cf9c2d729f699071d6ae0320e55927f4`);
+> `v0.0.23-android-arm64-exp4` on the Releases page
+> (SHA-256 `6263f76dcfcc2f41636a64a8a2124b70ed71961a226dc4b31d6c1c0c54944e9b`);
 > see [`docs/06-binary-release.md`](docs/06-binary-release.md).
 > `exp2` fixed the cache-directory and `/tmp` issues found during the first
-> physical Termux run of `exp1`; `exp3` adds the `O_PATH` fix for the
-> object-cache lease/prune warnings caused by Android's execute-only
-> `/data/data`.
+> physical Termux run of `exp1`; `exp4` adds the final `O_PATH` fallback
+> (root and child components) for the object-cache lease/prune warnings
+> caused by Android's execute-only `/data/data` and unreadable `/`.
 
 ## What's in here
 
