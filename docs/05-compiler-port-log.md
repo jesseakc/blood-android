@@ -12,10 +12,11 @@ environment **without** any test shim, and on the physical phone in Termux
 with `exp2` (output `clean`, 4 ms). `blood build` without `--target` on the
 phone correctly defaults to `android-arm64` and reports the missing NDK. With
 Termux Clang (`BLOOD_CC=$PREFIX/bin/clang`), the compiler has also **built and
-run Android ARM64 executables on the physical phone**, and a std-store sealed
-on-device by the Android compiler has been used to check, build, and run the
-std-using hello example (see [Not yet verified](#not-yet-verified) for what is
-still open).
+run Android ARM64 executables on the physical phone**; a std-store sealed
+on-device has been used to check, build, and run the std-using hello example,
+VM tests pass, and `jni-smoke` builds a valid `cdylib`. `exp5` also confirmed
+the cache-lease/prune fix on the phone (no warnings; `~/.cache/blood/objs/`
+populated). See [Not yet verified](#not-yet-verified) for what is still open.
 
 The patch is in [`patches/blood-android-host.patch`](../patches/blood-android-host.patch).
 It was developed against a Blood `dev` checkout from December 2026 that
@@ -241,8 +242,27 @@ Notes:
   DIAG dir_raw=4
   ```
 
-  with no cache warnings. `exp5` ships that explicit-`match` lease retry
-  without the debug prints; final on-device confirmation of `exp5` is pending.
+  with no cache warnings. `exp5` shipped that explicit-`match` lease retry
+  without the debug prints and was confirmed on the same physical Termux
+  device:
+
+  ```text
+  blood-src $ ... build --std-store ~/std-store-sealed
+  sealed  std-store  386 source files · /data/data/com.termux/files/home/std-store-sealed
+
+  hello $ ... build android_hello.main -o hello-android
+  built  hello-android  123.2 KiB        5.81 s
+  emit 4875 ms
+
+  hello $ ./hello-android
+  hello from blood on android, fib(10) = 55
+
+  hello $ ls ~/.cache/blood/objs | head
+  o02afe5bfb3950a117e1c2b093dd02bbbd...o  object_receipt  ...
+  ```
+
+  Both cache warnings are gone and object files are populated under
+  `~/.cache/blood/objs/`.
 
 ### On-device std-store and the hello example
 
@@ -393,7 +413,5 @@ The exported dynamic symbols were confirmed on-device with `llvm-nm`:
   Linux Terminal Debian VM using the existing `linux-arm64` build.
 - Packaging an APK around the on-device-built `.so` (the `cdylib` itself is
   verified on-device; a `pkg/ui/android` full app and APK packager are not).
-- Confirming the `exp5` cache fix on the physical phone (no cache warnings;
-  `~/.cache/blood/objs` created).
 - Release CI for an `android-arm64` archive, installer detection, and API-level
   targeting.

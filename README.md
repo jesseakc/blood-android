@@ -66,9 +66,9 @@ Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
   `NEEDED libdl.so`/`libc.so`, exports `ANativeActivity_onCreate`,
   `JNI_OnLoad`, `android_smoke_add`) on-device. The two non-fatal
   cache-lease/prune warnings seen there were traced to Android's execute-only
-  `/data/data` and the unreadable `/`, and fixed in `exp4`/`exp5` with an
-  `O_PATH` fallback and explicit-match lease retry (diagnostic build verified
-  warning-free on the phone; final `exp5` confirmation pending); see
+  `/data/data` and the unreadable `/`, and fixed in `exp5` with an `O_PATH`
+  fallback and explicit-match lease retry (confirmed on the phone: no cache
+  warnings, `~/.cache/blood/objs/` populated); see
   [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
 - Windows and macOS hosts are untested here; the Blood docs list macOS arm64,
   Linux x86-64-v3, Linux arm64, and experimental Windows x86-64 hosts.

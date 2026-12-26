@@ -19,7 +19,9 @@ O_RDONLY|O_DIRECTORY|...)` itself returns `EACCES` there. `exp4` added the
 object-cache lease still bailed out before creating `objs/`. A diagnostic build
 with stage prints showed `ensure ok` / `open2 raw=4` / `dir_raw=4` with no
 warnings once the lease retry used explicit `match` steps; `exp5` ships that
-logic without debug prints. Final on-device confirmation of `exp5` is pending.
+logic without debug prints and was confirmed on the physical phone: std-store
+sealed (386 files), `hello-android` built in 5.81 s with no cache warnings,
+ran correctly, and `~/.cache/blood/objs/` contained cached object files.
 See
 [`05-compiler-port-log.md`](05-compiler-port-log.md#field-notes-from-the-first-physical-termux-run).
 
@@ -76,8 +78,11 @@ See
   device it removed the prune warning but the lease warning remained.
 - `exp5`: explicit-`match` lease retry. A diagnostic build of the same logic
   ran on the phone with `DIAG validate ok`, `open1 raw=-1`, `ensure ok`,
-  `open2 raw=4`, `dir_raw=4` and no cache warnings. Final confirmation of the
-  clean `exp5` binary (no warnings, `objs/` present) is pending.
+  `open2 raw=4`, `dir_raw=4` and no cache warnings. The clean `exp5` binary was
+  then confirmed on the phone: `build --std-store` sealed 386 source files,
+  `hello-android` built in 5.81 s with **no cache warnings**, printed
+  `hello from blood on android, fib(10) = 55`, and `~/.cache/blood/objs/`
+  contained cached object files.
 - Downloading the release asset reproduces the same SHA-256.
 - No `std-store` is bundled (see
   [`05-compiler-port-log.md`](05-compiler-port-log.md)).
