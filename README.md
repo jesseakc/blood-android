@@ -60,7 +60,7 @@ Prefer doing it manually or want to understand every step? Follow
 
 ## Verified so far
 
-Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
+Verified with Blood `v0.0.23` on a Linux x86-64 host (NDK r28c) and on a physical Android ARM64 phone in Termux (release `exp5`, Termux Clang 21.1.8):
 
 - `blood build <pkg>.main --target android-arm64 -o hello-android` produces an
   AArch64 PIE executable for Android API 28 (`/system/bin/linker64`, links only
@@ -75,26 +75,28 @@ Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
   on four missing Bionic symbols. Details in
   [`docs/03-self-hosting-the-compiler.md`](docs/03-self-hosting-the-compiler.md).
 - With [`patches/blood-android-host.patch`](patches/blood-android-host.patch),
-  the compiler builds as a 44 MB AArch64 Android 28 PIE executable, runs under
-  an Android 14 ARM64 Bionic userland in QEMU (`blood --version`,
-  `blood check` on a minimal package without a test shim), and defaults its
-  native target to `android-arm64`. Host tests for the changed areas pass.
-  On a physical phone in Termux, the compiler runs natively (`--version`
-  reports `host aarch64-unknown-linux-android28`), `exp2` reports `blood check`
-  `clean` on a minimal package, and `blood build` defaults to `android-arm64`;
-  the first device run found the `faccessat(AT_EACCESS)` and hardcoded-`/tmp`
-  cache bugs, fixed in `exp2`. With Termux Clang (`BLOOD_CC=$PREFIX/bin/clang`)
-  and a std-store sealed on-device, it checks, builds, and runs the std-using
-  `hello-android` example on the phone (`hello from blood on android,
-  fib(10) = 55`), `blood test --engine vm` passes on-device (`1 passed`), and
-  `examples/jni-smoke/` builds a valid ARM64 `libandroid_smoke.so` (`SONAME`,
-  `NEEDED libdl.so`/`libc.so`, exports `ANativeActivity_onCreate`,
-  `JNI_OnLoad`, `android_smoke_add`) on-device. The two non-fatal
-  cache-lease/prune warnings seen there were traced to Android's execute-only
-  `/data/data` and the unreadable `/`, and fixed in `exp5` with an `O_PATH`
-  fallback and explicit-match lease retry (confirmed on the phone: no cache
-  warnings, `~/.cache/blood/objs/` populated); see
-  [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
+  the compiler builds as a 44 MB AArch64 Android 28 PIE executable and defaults
+  its native target to `android-arm64`.
+- On a **physical Android phone in Termux** (release `exp5`, the current
+  prebuilt):
+  - native execution: `--version` reports `host aarch64-unknown-linux-android28`
+  - `blood check` → `clean`; `blood test --engine vm` → `1 passed`
+  - `blood build --std-store DIR` seals a matching std-store on-device
+  - `examples/hello-android` builds (123.2 KiB) and runs:
+    `hello from blood on android, fib(10) = 55`
+  - `examples/jni-smoke` builds `libandroid_smoke.so` (114.2 KiB) with
+    `SONAME libandroid_smoke.so`, `NEEDED` only `libdl.so`/`libc.so`, and
+    exported `ANativeActivity_onCreate`, `JNI_OnLoad`, `android_smoke_add`
+  - cache warnings are gone and `~/.cache/blood/objs/` stores cached objects
+- The compiler also runs warning-free in an Android 14 ARM64 Bionic userland
+  under QEMU (`blood check` with no test shim). Host tests for the changed
+  areas pass (perf, fs, fd, toolchain manage/update/link-toolchain).
+- On-device setup is reproducible with
+  [`scripts/termux-setup.sh`](scripts/termux-setup.sh) or the manual
+  [`docs/07-quickstart-termux.md`](docs/07-quickstart-termux.md). Historical
+  issues found and fixed along the way (Bionic `faccessat`, missing `/tmp`,
+  execute-only `/data/data`, unreadable `/`, object-cache lease) are recorded
+  in [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
 - Windows and macOS hosts are untested here; the Blood docs list macOS arm64,
   Linux x86-64-v3, Linux arm64, and experimental Windows x86-64 hosts.
 

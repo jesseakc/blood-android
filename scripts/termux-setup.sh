@@ -31,7 +31,7 @@ REPO_SLUG="${BLOOD_ANDROID_REPO:-}"
 if [ -z "$REPO_SLUG" ]; then
     if command -v git >/dev/null 2>&1 && git -C "$REPO_DIR" remote get-url origin >/dev/null 2>&1; then
         origin=$(git -C "$REPO_DIR" remote get-url origin)
-        REPO_SLUG=$(printf '%s\n' "$origin" | sed -E 's#^git@github.com:##; s#^https://github.com/##; s#\.git$##')
+        REPO_SLUG=$(printf '%s\n' "$origin" | sed -E 's#^git@github.com:##; s#^ssh://git@github.com/##; s#^https://github.com/##; s#\.git$##')
     fi
 fi
 [ -n "$REPO_SLUG" ] || die "cannot determine the GitHub repo; set BLOOD_ANDROID_REPO=owner/repo"
@@ -80,7 +80,7 @@ BLOOD_CC="$PREFIX/bin/clang" BLOOD_STD_STORE=0 "$BIN" build -o mini-bin
 # ---------------------------------------------------------------------------
 say "Downloading Blood source checkout for the matching std-store"
 mkdir -p "$WORK"
-if [ ! -f "$WORK/blood-src.tar.gz" ]; then
+if [ ! -f "$WORK/blood-src.tar.gz" ] || ! tar -tzf "$WORK/blood-src.tar.gz" >/dev/null 2>&1; then
     curl -fL -o "$WORK/blood-src.tar.gz" \
         "https://github.com/anomalyco/blood/archive/$BLOOD_SRC_COMMIT.tar.gz"
 fi
