@@ -1,0 +1,5 @@
+Package {
+    name: "mini"
+    src: "src"
+    entry: "mini.main"
+}

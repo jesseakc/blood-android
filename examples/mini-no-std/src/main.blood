@@ -1,0 +1,5 @@
+namespace mini;
+
+pub fn main() -> u8 {
+    0
+}

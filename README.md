@@ -20,6 +20,7 @@ Notes, setup guides, and field findings for using an Android phone as a
 | [`patches/blood-android-host.patch`](patches/blood-android-host.patch) | Experimental upstream patch enabling the compiler to build and run for `android-arm64` |
 | [`examples/hello-android/`](examples/hello-android/) | Minimal Android ARM64 `exe` package |
 | [`examples/jni-smoke/`](examples/jni-smoke/) | Minimal `NativeActivity`/JNI `cdylib` smoke package |
+| [`examples/mini-no-std/`](examples/mini-no-std/) | `std`-free package for checking a fresh compiler with `BLOOD_STD_STORE=0` |
 
 ## Verified so far
 
