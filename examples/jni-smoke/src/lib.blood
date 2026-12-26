@@ -1,0 +1,9 @@
+namespace android_smoke;
+
+@export("android_smoke_add")
+fn smoke_add(a: i64, b: i64) -> i64 {
+    let xs: Vec<u64> = []
+    xs.push(1u64)
+    let _ = xs.len()
+    a + b
+}

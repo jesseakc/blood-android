@@ -1,0 +1,5 @@
+namespace android_hello;
+
+test "fib works" {
+    assert fib(10) == 55u64
+}

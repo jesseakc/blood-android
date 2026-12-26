@@ -1,0 +1,5 @@
+Package {
+    name: "android_hello"
+    src: "src"
+    entry: "android_hello.main"
+}

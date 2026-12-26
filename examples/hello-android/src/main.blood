@@ -1,0 +1,13 @@
+namespace android_hello;
+
+fn fib(n: u64) -> u64 {
+    if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let out = "hello from blood on android, fib(10) = ${fib(10)}\n"
+        std.sys.Stdio.write_out(std.bytes.of_str(out)) catch { std.sys.IoError { .. } => return 1 }
+        0
+    }
+}

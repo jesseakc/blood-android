@@ -1,0 +1,71 @@
+# Blood on Android
+
+Notes, setup guides, and field findings for using an Android phone as a
+[Blood](https://github.com/anomalyco/blood) development machine.
+
+> **Status:** living document, early days. Host-side cross-compilation has been
+> verified with Blood `v0.0.23`. On-device setups are written from upstream
+> docs, platform behaviour, and community reports; they have not all been
+> re-run on physical phones yet. Corrections and PRs are welcome.
+
+## What's in here
+
+| Doc | What it covers |
+| --- | --- |
+| [`docs/01-on-device-linux.md`](docs/01-on-device-linux.md) | Running the Blood compiler on a phone: Android 16+ Linux Terminal (Debian VM) and Termux + `proot-distro` |
+| [`docs/02-cross-compiling-from-a-host.md`](docs/02-cross-compiling-from-a-host.md) | Building Android ARM64 `exe` and `cdylib` binaries with `--target android-arm64` and the Android NDK |
+| [`docs/03-self-hosting-the-compiler.md`](docs/03-self-hosting-the-compiler.md) | What happened when we cross-built the Blood compiler itself for Android, and the exact gaps found |
+| [`docs/04-roadmap.md`](docs/04-roadmap.md) | What still needs to happen for a first-class Android-hosted Blood experience |
+| [`examples/hello-android/`](examples/hello-android/) | Minimal Android ARM64 `exe` package |
+| [`examples/jni-smoke/`](examples/jni-smoke/) | Minimal `NativeActivity`/JNI `cdylib` smoke package |
+
+## Verified so far
+
+Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
+
+- `blood build <pkg>.main --target android-arm64 -o hello-android` produces an
+  AArch64 PIE executable for Android API 28 (`/system/bin/linker64`, links only
+  `libc.so` and `libdl.so`).
+- `blood build <pkg> --emit cdylib --target android-arm64 -o libsmoke.so` produces
+  an AArch64 `ET_DYN` shared object with a `SONAME`, 16 KiB `PT_LOAD` page
+  alignment, and exported `ANativeActivity_onCreate`, `JNI_OnLoad`, and Blood
+  `@export` symbols.
+- `blood test --engine vm` runs tests with **no Clang toolchain installed**.
+- Cross-building the Blood compiler itself (`blood.drive.main`) compiles every
+  module for `android-arm64` and fails only at the final link, on four missing
+  Bionic symbols. Details in
+  [`docs/03-self-hosting-the-compiler.md`](docs/03-self-hosting-the-compiler.md).
+- Windows and macOS hosts are untested here; the Blood docs list macOS arm64,
+  Linux x86-64-v3, Linux arm64, and experimental Windows x86-64 hosts.
+
+## Quick start (host cross-compilation)
+
+```sh
+# 1. Install the Android NDK (r28c shown). Blood auto-discovers
+#    ~/Android/Sdk/ndk/<version>, or set ANDROID_NDK_HOME.
+mkdir -p ~/Android/Sdk/ndk
+curl -fsSL -o /tmp/android-ndk.zip \
+  https://dl.google.com/android/repository/android-ndk-r28c-linux.zip
+unzip -q /tmp/android-ndk.zip -d ~/Android/Sdk/ndk
+mv ~/Android/Sdk/ndk/android-ndk-r28c ~/Android/Sdk/ndk/28.2.13676358   # dotted version dir
+
+# 2. Build the example for Android
+cd examples/hello-android
+blood build android_hello.main --target android-arm64 -o hello-android
+file hello-android
+```
+
+See [`docs/02-cross-compiling-from-a-host.md`](docs/02-cross-compiling-from-a-host.md)
+for the shared-library flow and verification commands.
+
+## Scope and privacy
+
+This repo contains only technical notes, commands, and generic example code.
+It intentionally contains no personal identifiers, credentials, API keys,
+private project names, local home-directory paths, or device serials. Paths are
+written as `~` or placeholders. See [`CONTRIBUTING.md`](CONTRIBUTING.md) before
+adding content.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

@@ -1,0 +1,7 @@
+.blood/
+target/
+*.so
+*.o
+*.a
+*.apk
+.DS_Store

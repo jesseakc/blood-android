@@ -1,0 +1,8 @@
+Package {
+    name: "android_smoke"
+    src: "src"
+    ffi: .Some { value: Ffi {
+        symbols: ["android_smoke_add"]
+        common: Link { c_sources: ["src/android_entrypoints.c"], c_flags: ["-std=c23"] }
+    } }
+}
