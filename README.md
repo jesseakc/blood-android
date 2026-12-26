@@ -7,6 +7,11 @@ Notes, setup guides, and field findings for using an Android phone as a
 > verified with Blood `v0.0.23`. On-device setups are written from upstream
 > docs, platform behaviour, and community reports; they have not all been
 > re-run on physical phones yet. Corrections and PRs are welcome.
+>
+> **Prebuilt compiler:** experimental `android-arm64` binary in pre-release
+> `v0.0.23-android-arm64-exp1` on the Releases page
+> (SHA-256 `76622f795d9cc8fa2ebd343a198990c13cc29e6106a0ec558e86284aa5e601bc`);
+> see [`docs/06-binary-release.md`](docs/06-binary-release.md).
 
 ## What's in here
 
@@ -17,6 +22,7 @@ Notes, setup guides, and field findings for using an Android phone as a
 | [`docs/03-self-hosting-the-compiler.md`](docs/03-self-hosting-the-compiler.md) | What happened when we first cross-built the Blood compiler itself for Android, and the exact gaps found |
 | [`docs/04-roadmap.md`](docs/04-roadmap.md) | What still needs to happen for a first-class Android-hosted Blood experience |
 | [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md) | The compiler port patch: what changed, smoke-test results under an Android 14 Bionic userland, and remaining gaps |
+| [`docs/06-binary-release.md`](docs/06-binary-release.md) | Prebuilt experimental compiler binary: release asset, checksum, safety audit, and phone usage |
 | [`patches/blood-android-host.patch`](patches/blood-android-host.patch) | Experimental upstream patch enabling the compiler to build and run for `android-arm64` |
 | [`examples/hello-android/`](examples/hello-android/) | Minimal Android ARM64 `exe` package |
 | [`examples/jni-smoke/`](examples/jni-smoke/) | Minimal `NativeActivity`/JNI `cdylib` smoke package |
