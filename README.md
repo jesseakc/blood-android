@@ -14,8 +14,10 @@ Notes, setup guides, and field findings for using an Android phone as a
 | --- | --- |
 | [`docs/01-on-device-linux.md`](docs/01-on-device-linux.md) | Running the Blood compiler on a phone: Android 16+ Linux Terminal (Debian VM) and Termux + `proot-distro` |
 | [`docs/02-cross-compiling-from-a-host.md`](docs/02-cross-compiling-from-a-host.md) | Building Android ARM64 `exe` and `cdylib` binaries with `--target android-arm64` and the Android NDK |
-| [`docs/03-self-hosting-the-compiler.md`](docs/03-self-hosting-the-compiler.md) | What happened when we cross-built the Blood compiler itself for Android, and the exact gaps found |
+| [`docs/03-self-hosting-the-compiler.md`](docs/03-self-hosting-the-compiler.md) | What happened when we first cross-built the Blood compiler itself for Android, and the exact gaps found |
 | [`docs/04-roadmap.md`](docs/04-roadmap.md) | What still needs to happen for a first-class Android-hosted Blood experience |
+| [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md) | The compiler port patch: what changed, smoke-test results under an Android 14 Bionic userland, and remaining gaps |
+| [`patches/blood-android-host.patch`](patches/blood-android-host.patch) | Experimental upstream patch enabling the compiler to build and run for `android-arm64` |
 | [`examples/hello-android/`](examples/hello-android/) | Minimal Android ARM64 `exe` package |
 | [`examples/jni-smoke/`](examples/jni-smoke/) | Minimal `NativeActivity`/JNI `cdylib` smoke package |
 
@@ -31,10 +33,17 @@ Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
   alignment, and exported `ANativeActivity_onCreate`, `JNI_OnLoad`, and Blood
   `@export` symbols.
 - `blood test --engine vm` runs tests with **no Clang toolchain installed**.
-- Cross-building the Blood compiler itself (`blood.drive.main`) compiles every
-  module for `android-arm64` and fails only at the final link, on four missing
-  Bionic symbols. Details in
+- Cross-building the Blood compiler itself (`blood.drive.main`) initially
+  compiled every module for `android-arm64` and failed only at the final link,
+  on four missing Bionic symbols. Details in
   [`docs/03-self-hosting-the-compiler.md`](docs/03-self-hosting-the-compiler.md).
+- With [`patches/blood-android-host.patch`](patches/blood-android-host.patch),
+  the compiler builds as a 44 MB AArch64 Android 28 PIE executable, runs under
+  an Android 14 ARM64 Bionic userland in QEMU (`blood --version`,
+  `blood check` on a minimal package), and defaults its native target to
+  `android-arm64`. Host tests for the changed areas pass. Not yet run on a
+  physical phone or used to compile a program on-device; see
+  [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
 - Windows and macOS hosts are untested here; the Blood docs list macOS arm64,
   Linux x86-64-v3, Linux arm64, and experimental Windows x86-64 hosts.
 

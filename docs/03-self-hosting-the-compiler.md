@@ -3,6 +3,14 @@
 Question: can the Blood compiler itself (`blood.drive.main` from the Blood
 source checkout) be built as a native `android-arm64` executable?
 
+> **Update (December 2026):** the four link gaps and the host-identity/NDK-host
+> issues below now have an experimental fix in
+> [`patches/blood-android-host.patch`](../patches/blood-android-host.patch).
+> The patched compiler builds and runs under an Android 14 Bionic userland in
+> QEMU. See [`05-compiler-port-log.md`](05-compiler-port-log.md) for what
+> changed and what remains unverified. The findings below are kept as the
+> original problem statement.
+
 Experiment (Blood dev branch as of December 2026, host Linux x86-64,
 NDK r28c, `blood v0.0.23`):
 

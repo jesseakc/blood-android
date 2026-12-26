@@ -1,0 +1,137 @@
+# Compiler port log: building and running Blood on Android ARM64
+
+**Status (December 2026):** an experimental patch now builds the Blood compiler
+as a native `android-arm64` (Bionic) executable and it runs a real compiler
+command inside an Android 14 ARM64 Bionic userland under QEMU user-mode on an
+x86-64 host. It has **not** yet been run on a physical phone or used to compile
+a program on-device (see [Not yet verified](#not-yet-verified)).
+
+The patch is in [`patches/blood-android-host.patch`](../patches/blood-android-host.patch).
+It was developed against a Blood `dev` checkout from December 2026 that
+reports `blood 0.0.23` and sits in a local branch `android-host-support`.
+
+## Result
+
+```sh
+blood build blood.drive.main --target android-arm64 -o blood-android
+```
+
+Before the patch this failed at the final link with four undefined Bionic
+symbols (see [`03-self-hosting-the-compiler.md`](03-self-hosting-the-compiler.md)).
+After the patch it succeeds:
+
+```text
+ok: built blood.drive.main -> blood-android
+blood-android: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV),
+dynamically linked, interpreter /system/bin/linker64, for Android 28,
+built by NDK r28c (13676358), stripped
+```
+
+- Size: about 44 MB.
+- Dynamic dependencies: `libm.so`, `libdl.so`, `libc.so`.
+- Host build of the patched compiler for Linux x86-64 also succeeds
+  (`blood 0.0.23`), so the changes are not Android-only.
+
+## What the patch changes
+
+| File | Change |
+| --- | --- |
+| `std/os.blood` | New `std.os.bionic()` runtime probe: looks up Bionic's `android_set_abort_message` marker with `dlsym`. `false` on glibc/musl (including glibc userlands under proot or on an Android kernel). |
+| `std/perf.blood` | `getloadavg` is resolved with `dlsym(RTLD_DEFAULT, ...)` and called through an `@indirect` op, so binaries never reference the symbol. Bionic only adds it at API 30; on older Bionic `host_loadavg_1m()` returns `None`. |
+| `std/sys/fs/os.blood` | `copy_file_range` is resolved with `dlsym` and called indirectly. When absent (Bionic adds it at API 34, older glibc/musl may lack it), `copy_file_range_all` returns `None` and the existing staged-copy fallback runs. |
+| `compiler/emit/libllvm/os.blood` | `dlinfo` is resolved with `dlsym` and called indirectly. Bionic never exports it; `libllvm_linux_handle_base` returns `None` there, so in-process libLLVM verification fails closed if ever attempted. |
+| `compiler/dev_x64/arena.blood` | `memfd_create` is resolved via the existing `JitSys` `dlsym` symbol and called indirectly. The arena is x86-64-only anyway, so Android ARM64 only needed the link reference gone. |
+| `compiler/drive_core/host.blood` | `physical_host_target()` returns `ANDROID_ARM64` when `std.os.target()` is `.Linux` and `std.os.bionic()` is true, instead of `LINUX_ARM64` (glibc). |
+| `compiler/drive_core/toolchain/manage.blood` | `toolchain_host_platform()` maps a Bionic arm64 process to the future `android-arm64` release archive suffix instead of `linux-arm64`. |
+| `compiler/drive_core/toolchain/update.blood` | `toolchain_update_exec_with_cpu` uses the `android-arm64` update key on Bionic. |
+| `compiler/drive_core/toolchain/android_ndk.blood` | `android_ndk_host_tag(.Linux)` is arch-aware: `linux-arm64` on AArch64 Linux, `linux-x86_64` otherwise. Confirmed: NDK r31-beta1's Linux arm64 archive uses `toolchains/llvm/prebuilt/linux-arm64`. |
+| `compiler/drive_core/toolchain/link_toolchain_tests.blood` | NDK discovery test expects the host-arch-appropriate Linux tag. |
+
+## Runtime smoke test without a phone
+
+The compiler was exercised in an Android 14 (API 34) ARM64 Bionic userland
+assembled from AOSP's `arm64-v8a-34_r04` default system image:
+
+1. Extract `system.img` from the emulator system-image zip (GPT; partition 2 is
+   the Android `super` dynamic partition). Parse the LP metadata in `super` to
+   locate the `system` extent (or use `lpunpack`), then use `debugfs` on that
+   ext4 image.
+2. The runtime `libc.so`, `libdl.so`, `libm.so`, and `linker64` live in the
+   `com.android.runtime` APEX: dump `/system/apex/com.android.runtime.apex`,
+   unzip its `apex_payload.img`, and extract `/lib64/bionic/{libc,libdl,libm}.so`
+   and `/bin/linker64` into a minimal root with
+   `/system/bin/linker64` and `/system/lib64/*.so`.
+3. Run the compiler with `qemu-aarch64` (static user-mode binary) under `proot`
+   (needed so guest absolute paths and the current directory behave like a
+   root filesystem) with host `/tmp`, `/proc`, `/dev`, and `/sys` bound.
+
+Results with `proot -q qemu-aarch64 -R <android-root> ...`:
+
+- `blood-android --version` → `blood 0.0.23 (store vintage #ce5d0f30)`.
+- In a minimal package with no standard-library references and
+  `BLOOD_STD_STORE=0`:
+  - `blood-android check` → `ok: check` (the store and compiler pipeline run
+    under Bionic).
+  - `blood-android build` (no `--target`) → refuses with
+    `no complete Android NDK found ...`, proving the compiler now defaults its
+    native target to `android-arm64` instead of asking for an x86-64 Linux
+    toolchain.
+
+Test-only QEMU quirks (not Blood bugs):
+
+- `faccessat(..., AT_EACCESS)` returns `EINVAL` under `qemu-aarch64` 10.2.1,
+  which Blood's cache-directory permission check uses. A tiny ARM64
+  `LD_PRELOAD` shim forwarding `faccessat` to raw `faccessat2` (syscall 439)
+  worked around it for this smoke test. Real Android/Bionic does not have this
+  limitation.
+- A mismatch look-alike warning from `linker64` about missing
+  `/linkerconfig/ld.config.txt` is harmless in this minimal root.
+
+## Findings from the port
+
+1. **Std-store is tied to the compiler binary identity.** `sysroot.k2`'s
+   manifest stores an `image` hash of the compiler binary that sealed it. A
+   cross-built `blood-android` cannot mount the release `linux-arm64` or any
+   host-built std-store; it refuses with "the K2 sysroot manifest does not
+   match this compiler". It needs a std-store produced by itself:
+   `blood build --std-store DIR`. That command cannot be combined with
+   `--target` and compiles/links std for the compiler's native target, so on a
+   phone it needs a working on-device C toolchain.
+2. **`blood check` does not need std-store if the package does not reference
+   std.** Setting `BLOOD_STD_STORE=0` with a minimal package validated the
+   compiler runtime without building the full std store under QEMU (checking
+   the full std source from scratch under TCG exceeded 10 minutes).
+3. **NDK Linux arm64 host tools exist only in NDK r31-beta1 so far** and use
+   the `linux-arm64` prebuilt tag. Stable r28c/r30 NDKs ship x86-64 Linux host
+   tools only. The NDK's Linux arm64 `clang`/`ld.lld` are **glibc** binaries, so
+   they fit glibc arm64 userlands (a Linux arm64 desktop, the Android 16
+   Linux Terminal Debian VM, or proot-distro Ubuntu) rather than running
+   directly on Bionic/Termux.
+4. **API level canonicalization is still fixed at 28.** The patch works around
+   the four missing symbols instead of making `android<N>` carry the API level
+   into the canonical triple; that remains a separate improvement.
+5. **Bionic marker detection can be reused.** `std.os.bionic()` uses the same
+   `android_set_abort_message` marker that `std.sys.poll.backend` already uses
+   to gate raw syscalls, so the two now agree on what counts as Android.
+
+## Host regression checks run with the patch
+
+- `blood check compiler/drive_core/ std/` → `ok: check`.
+- `std/perf_tests.blood`: 49 passed.
+- `std/sys/fs/os_tests.blood`: 8 passed.
+- `compiler/drive_core/toolchain/manage_tests.blood`: 56 passed.
+- `compiler/drive_core/toolchain/update_tests.blood`: 24 passed.
+- `compiler/drive_core/toolchain/link_toolchain_tests.blood`: 46 passed.
+- Patched compiler self-build for Linux x86-64: succeeds, ~7.1 GB peak RSS.
+
+## Not yet verified
+
+- Building and running the compiler on a physical Android phone (Termux with
+  Termux Clang, or a glibc userland such as the Android 16 Linux Terminal
+  Debian VM using the existing `linux-arm64` build).
+- Sealing an `android-arm64` std-store with the Android compiler and running
+  `blood test --engine vm` with it on-device.
+- Building an Android `.so`/APK from the Bionic compiler on-device (needs a
+  Bionic-runnable NDK-like Clang/sysroot or a Termux Clang adapter).
+- Release CI for an `android-arm64` archive, installer detection, and API-level
+  targeting.

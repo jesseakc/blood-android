@@ -3,6 +3,16 @@
 Ordered by value for a phone-first workflow. Items map to findings in
 [`03-self-hosting-the-compiler.md`](03-self-hosting-the-compiler.md).
 
+> **Progress (December 2026):** an experimental patch
+> ([`patches/blood-android-host.patch`](../patches/blood-android-host.patch))
+> implements the Bionic link fixes, `std.os.bionic()`, Android host target
+> detection, `android-arm64` toolchain/update keys, and arch-aware NDK host
+> tags. The compiler builds for `android-arm64` and runs under an Android 14
+> Bionic userland in QEMU (see
+> [`05-compiler-port-log.md`](05-compiler-port-log.md)). Still open: physical
+> device testing, an on-device std-store/toolchain, release CI/asset and
+> installer support, API-level targeting, APK packaging, and an on-device UI.
+
 ## 1. Make Blood aware of Android as a host
 
 - Give the compiler a way to distinguish an Android/Bionic host (or at minimum
