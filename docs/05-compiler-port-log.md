@@ -60,6 +60,7 @@ built by NDK r28c (13676358), stripped
 | `std/os/fd/cpath.blood` | `faccessat_cpath_raw` retries with flags `0` when a nonzero-flag `faccessat` returns `EINVAL` on Bionic. Bionic's wrapper rejects `AT_EACCESS` outright; Android apps run with real and effective IDs equal, so the fallback preserves the intended check. |
 | `compiler/dev/worker.blood` | `private_worker_dir_path` on Bionic uses `$TMPDIR` (Termux sets it to `$PREFIX/tmp`), then `$PREFIX/tmp`, failing closed if neither is an absolute path. Desktop POSIX keeps `/tmp/$prefix-$uid`. |
 | `compiler/drive/daemon/server.blood` | Daemon endpoint validation compares against the resolved `private_worker_dir_path("bloodd")` instead of the hardcoded `/tmp/bloodd-$uid`. |
+| `compiler/drive/cache/objs_lease.blood` | `open_objs_lease_dir_raw` retries with explicit `match` steps on each `Result`: after a missing `objs/` returns `-1` from the safe-root open, it creates the directory via `ensure_cache_dir`, reopens it, and takes the shared lease (a diagnostic build verified `ensure ok` / `open2 raw=4` / `dir_raw=4` on the phone). |
 | `compiler/drive/cache/safe_fs.blood` | Cache safe-root verification falls back to an `O_PATH` directory open on Linux `EACCES`, for both the root `/` open and child components (children are confirmed to be real directories first, never symlinks). Execute-only ancestors such as Android's `/data/data` (`0711`) and the unreadable `/` on a physical Termux phone can be traversed but not opened `O_RDONLY`; this targets the object-cache lease and automatic-prune warnings. |
 
 ## Runtime smoke test without a phone
@@ -226,8 +227,22 @@ Notes:
   the root-down walk opens `/` before reaching any child fallback. A second
   probe confirmed that `O_PATH|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC` succeeds for
   `/` and every component down to `~/.cache/blood` (only the not-yet-created
-  `objs` leaf returned `ENOENT`). `exp4` adds the `O_PATH` fallback to the
-  root open as well; final on-device confirmation of `exp4` is pending.
+  `objs` leaf returned `ENOENT`). `exp4` added the `O_PATH` fallback to the
+  root open as well; on device this removed the automatic-prune warning, but
+  the lease line still appeared and `objs/` was still absent. A diagnostic
+  build with stage prints in `open_objs_lease_dir_raw` then produced, on the
+  phone:
+
+  ```text
+  DIAG validate ok: /data/data/com.termux/files/home/.cache/blood/objs
+  DIAG open1 raw=-1
+  DIAG ensure ok
+  DIAG open2 raw=4
+  DIAG dir_raw=4
+  ```
+
+  with no cache warnings. `exp5` ships that explicit-`match` lease retry
+  without the debug prints; final on-device confirmation of `exp5` is pending.
 
 ### On-device std-store and the hello example
 
@@ -378,7 +393,7 @@ The exported dynamic symbols were confirmed on-device with `llvm-nm`:
   Linux Terminal Debian VM using the existing `linux-arm64` build.
 - Packaging an APK around the on-device-built `.so` (the `cdylib` itself is
   verified on-device; a `pkg/ui/android` full app and APK packager are not).
-- Confirming the `exp3` `O_PATH` cache fix on the physical phone (no cache
-  warnings; `~/.cache/blood/objs` created).
+- Confirming the `exp5` cache fix on the physical phone (no cache warnings;
+  `~/.cache/blood/objs` created).
 - Release CI for an `android-arm64` archive, installer detection, and API-level
   targeting.

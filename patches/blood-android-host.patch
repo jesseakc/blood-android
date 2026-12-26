@@ -1,6 +1,6 @@
-From f2899bead973f5fa3cff83c0e116f2ec73efcf0c Mon Sep 17 00:00:00 2001
+From 52f61dd5d055a5ca6fb7bf22ded34039681d6a4e Mon Sep 17 00:00:00 2001
 From: blood-android contributors <blood-android@users.noreply.github.com>
-Date: Sat, 26 Dec 2026 14:06:55 -0600
+Date: Sat, 26 Dec 2026 14:42:58 -0600
 Subject: [PATCH] Support Android/Bionic as a compiler host
 
 - std.os.bionic(): detect Bionic at runtime via android_set_abort_message
@@ -20,6 +20,7 @@ Subject: [PATCH] Support Android/Bionic as a compiler host
 ---
  compiler/dev/worker.blood                     | 16 +++-
  compiler/dev_x64/arena.blood                  | 10 ++-
+ compiler/drive/cache/objs_lease.blood         | 15 +++-
  compiler/drive/cache/safe_fs.blood            | 75 ++++++++++++++++---
  compiler/drive/daemon/server.blood            |  7 +-
  compiler/drive_core/host.blood                |  3 +
@@ -32,7 +33,7 @@ Subject: [PATCH] Support Android/Bionic as a compiler host
  std/os/fd/cpath.blood                         | 27 ++++++-
  std/perf.blood                                | 21 +++++-
  std/sys/fs/os.blood                           | 24 ++++--
- 14 files changed, 195 insertions(+), 39 deletions(-)
+ 15 files changed, 207 insertions(+), 42 deletions(-)
 
 diff --git a/compiler/dev/worker.blood b/compiler/dev/worker.blood
 index 497a0794..2cc8b559 100644
@@ -98,6 +99,33 @@ index 38da3539..ec634f11 100644
              catch { std.os.Errno { code } => fail decline("memfd_create: $code") }
          }
      }
+diff --git a/compiler/drive/cache/objs_lease.blood b/compiler/drive/cache/objs_lease.blood
+index c6258e58..21a68c16 100644
+--- a/compiler/drive/cache/objs_lease.blood
++++ b/compiler/drive/cache/objs_lease.blood
+@@ -219,10 +219,19 @@ priv fn open_objs_lease_dir_raw(
+     mut ctx: HcSafeRootCtx,
+ ) -> i32 needs { std.os.Libc, std.sys.Fs } {
+     let first = try hc_open_safe_root_raw(valid, mut ctx)
+-    let .Ok(raw) = first else { return HC_FD_NONE }
++    let raw = match first {
++        .Ok(r) => r,
++        .Err(HostCacheError { .. }) => return HC_FD_NONE,
++    }
+     if raw >= 0i32 || access is .ReadOnly { return raw }
+-    if (try blood.drive_core.ensure_cache_dir(valid)) is .Err(_) { return HC_FD_NONE }
+-    (try hc_open_safe_root_raw(valid, mut ctx)).ok() ?? HC_FD_NONE
++    match (try blood.drive_core.ensure_cache_dir(valid)) {
++        .Ok(_) => (),
++        .Err(std.os.Errno { .. }) => return HC_FD_NONE,
++    }
++    match (try hc_open_safe_root_raw(valid, mut ctx)) {
++        .Ok(r2) => r2,
++        .Err(HostCacheError { .. }) => HC_FD_NONE,
++    }
+ }
+ 
+ /// Best-effort shared reader lease on `host_cache` across `emit -> link -> dsymutil`.
 diff --git a/compiler/drive/cache/safe_fs.blood b/compiler/drive/cache/safe_fs.blood
 index 111b1d7b..a8b7b134 100644
 --- a/compiler/drive/cache/safe_fs.blood

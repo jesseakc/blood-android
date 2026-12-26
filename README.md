@@ -9,13 +9,14 @@ Notes, setup guides, and field findings for using an Android phone as a
 > re-run on physical phones yet. Corrections and PRs are welcome.
 >
 > **Prebuilt compiler:** experimental `android-arm64` binary in pre-release
-> `v0.0.23-android-arm64-exp4` on the Releases page
-> (SHA-256 `6263f76dcfcc2f41636a64a8a2124b70ed71961a226dc4b31d6c1c0c54944e9b`);
+> `v0.0.23-android-arm64-exp5` on the Releases page
+> (SHA-256 `ea4f850f82e541481b5ec7233850771dae624ea0ee76802f005b0070b737e83e`);
 > see [`docs/06-binary-release.md`](docs/06-binary-release.md).
 > `exp2` fixed the cache-directory and `/tmp` issues found during the first
-> physical Termux run of `exp1`; `exp4` adds the final `O_PATH` fallback
-> (root and child components) for the object-cache lease/prune warnings
-> caused by Android's execute-only `/data/data` and unreadable `/`.
+> physical Termux run of `exp1`; `exp4`/`exp5` add the `O_PATH` fallback
+> (root and child components) and explicit-match lease retry for the
+> object-cache lease/prune warnings caused by Android's execute-only
+> `/data/data` and unreadable `/`.
 
 ## What's in here
 
@@ -65,8 +66,10 @@ Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
   `NEEDED libdl.so`/`libc.so`, exports `ANativeActivity_onCreate`,
   `JNI_OnLoad`, `android_smoke_add`) on-device. The two non-fatal
   cache-lease/prune warnings seen there were traced to Android's execute-only
-  `/data/data` and fixed in `exp3` (verified on host, phone confirmation
-  pending); see [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
+  `/data/data` and the unreadable `/`, and fixed in `exp4`/`exp5` with an
+  `O_PATH` fallback and explicit-match lease retry (diagnostic build verified
+  warning-free on the phone; final `exp5` confirmation pending); see
+  [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
 - Windows and macOS hosts are untested here; the Blood docs list macOS arm64,
   Linux x86-64-v3, Linux arm64, and experimental Windows x86-64 hosts.
 
