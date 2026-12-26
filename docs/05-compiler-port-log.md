@@ -10,9 +10,10 @@ The first on-device `blood check` exposed two more Bionic/Termux bugs
 and in release `exp2`. `blood check` now succeeds in the QEMU Bionic
 environment **without** any test shim, and on the physical phone in Termux
 with `exp2` (output `clean`, 4 ms). `blood build` without `--target` on the
-phone correctly defaults to `android-arm64` and reports the missing NDK. It
-has **not** yet compiled a program on-device (see
-[Not yet verified](#not-yet-verified)).
+phone correctly defaults to `android-arm64` and reports the missing NDK. With
+Termux Clang (`BLOOD_CC=$PREFIX/bin/clang`), the compiler has also **built and
+run an Android ARM64 executable on the physical phone** (see
+[Not yet verified](#not-yet-verified) for what is still open).
 
 The patch is in [`patches/blood-android-host.patch`](../patches/blood-android-host.patch).
 It was developed against a Blood `dev` checkout from December 2026 that
@@ -139,6 +140,23 @@ On a real Android phone running Termux with release `exp1`:
 - After the fix, the QEMU Bionic smoke test with a fresh `HOME` and `TMPDIR`
   (and no `LD_PRELOAD` shim) creates `$HOME/.cache/blood`, returns
   `ok: check`, and shows `build` defaulting to `android-arm64`.
+- Release `exp2` was then downloaded to the physical Termux device:
+  SHA-256 `22c0993c...7005` matched, and:
+
+  ```text
+  ~/mini $ BLOOD_STD_STORE=0 ~/blood-0.0.23-android-arm64 check
+  clean                     11
+  4 ms
+
+  ~/mini $ BLOOD_STD_STORE=0 ~/blood-0.0.23-android-arm64 build
+  error: no complete Android NDK found (need clang, ld.lld, sysroot/usr/include,
+  and API 28 crtbegin_so.o); install the Android NDK (API 28+) and set
+  ANDROID_NDK_HOME or ANDROID_HOME, or set BLOOD_CC
+  ```
+
+  So the patched compiler now checks projects natively on a physical Android
+  phone, and its default native target is confirmed as `android-arm64` on
+  device.
 
 ## Findings from the port
 
@@ -186,9 +204,6 @@ On a real Android phone running Termux with release `exp1`:
 
 ## Not yet verified
 
-- Running `blood check` on the physical phone with the fixed `exp2` binary
-  (the first build, `exp1`, ran `--version` on-device; its `check` hit the
-  cache bug fixed in `exp2`).
 - Building and running the compiler in a glibc userland such as the Android 16
   Linux Terminal Debian VM using the existing `linux-arm64` build.
 - Building on-device with Termux Clang (`BLOOD_CC=$PREFIX/bin/clang`) or a

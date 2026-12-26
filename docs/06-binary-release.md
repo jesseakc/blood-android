@@ -43,6 +43,10 @@ private worker/lock directories even though Android has no `/tmp`. See
 - `exp2` was downloaded and run on the physical phone in Termux: SHA-256
   matched, `blood check` on the minimal package reported `clean` (4 ms), and
   `blood build` without `--target` reported the Android NDK missing message.
+- With Termux Clang (`BLOOD_CC=$PREFIX/bin/clang`), `exp2` built `mini-bin`
+  (17.8 KiB, ELF arm64 Android executable) on the phone, and the binary ran
+  with exit code 0. Two non-fatal cache-lease/prune warnings were observed
+  (details in [`05-compiler-port-log.md`](05-compiler-port-log.md)).
 - Downloading the release asset reproduces the same SHA-256.
 - No `std-store` is bundled (see
   [`05-compiler-port-log.md`](05-compiler-port-log.md)).

@@ -55,8 +55,11 @@ Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
   reports `host aarch64-unknown-linux-android28`), `exp2` reports `blood check`
   `clean` on a minimal package, and `blood build` defaults to `android-arm64`;
   the first device run found the `faccessat(AT_EACCESS)` and hardcoded-`/tmp`
-  cache bugs, fixed in `exp2`. Not yet used to compile a program on-device;
-  see [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
+  cache bugs, fixed in `exp2`. With Termux Clang (`BLOOD_CC=$PREFIX/bin/clang`)
+  it has built and run an ARM64 Android executable on the phone, with two
+  non-fatal cache-lease/prune warnings still to investigate. Sealing an
+  on-device std-store is the next step; see
+  [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
 - Windows and macOS hosts are untested here; the Blood docs list macOS arm64,
   Linux x86-64-v3, Linux arm64, and experimental Windows x86-64 hosts.
 

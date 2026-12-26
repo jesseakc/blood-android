@@ -12,9 +12,11 @@ Ordered by value for a phone-first workflow. Items map to findings in
 > [`05-compiler-port-log.md`](05-compiler-port-log.md)). First physical Termux
 > run confirmed `--version` and `host aarch64-unknown-linux-android28`; it also
 > exposed Bionic `faccessat(AT_EACCESS)` and hardcoded-`/tmp` cache bugs, fixed
-> in the patch and in release `exp2`. Still open: physical-device `check` with
-> `exp2`, an on-device std-store/toolchain, release CI/asset and installer
-> support, API-level targeting, APK packaging, and an on-device UI.
+> in the patch and in release `exp2`. On the physical Termux device, `exp2`
+> also built and ran a 17.8 KiB ARM64 Android executable with Termux Clang
+> (`BLOOD_CC=$PREFIX/bin/clang`). Still open: sealing an on-device std-store,
+> resolving two non-fatal cache-lease/prune warnings, release CI/asset and
+> installer support, API-level targeting, APK packaging, and an on-device UI.
 
 ## 1. Make Blood aware of Android as a host
 
