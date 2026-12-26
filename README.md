@@ -51,11 +51,12 @@ Checked on a Linux x86-64 host with Blood `v0.0.23` and Android NDK r28c:
   an Android 14 ARM64 Bionic userland in QEMU (`blood --version`,
   `blood check` on a minimal package without a test shim), and defaults its
   native target to `android-arm64`. Host tests for the changed areas pass.
-  The first release binary also ran `--version` natively on a physical phone
-  in Termux (`host aarch64-unknown-linux-android28`); that run found the
-  `faccessat(AT_EACCESS)` and hardcoded-`/tmp` cache bugs, fixed in `exp2`.
-  Not yet used to compile a program on-device; see
-  [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
+  On a physical phone in Termux, the compiler runs natively (`--version`
+  reports `host aarch64-unknown-linux-android28`), `exp2` reports `blood check`
+  `clean` on a minimal package, and `blood build` defaults to `android-arm64`;
+  the first device run found the `faccessat(AT_EACCESS)` and hardcoded-`/tmp`
+  cache bugs, fixed in `exp2`. Not yet used to compile a program on-device;
+  see [`docs/05-compiler-port-log.md`](docs/05-compiler-port-log.md).
 - Windows and macOS hosts are untested here; the Blood docs list macOS arm64,
   Linux x86-64-v3, Linux arm64, and experimental Windows x86-64 hosts.
 

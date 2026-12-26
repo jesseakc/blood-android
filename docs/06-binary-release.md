@@ -40,9 +40,12 @@ private worker/lock directories even though Android has no `/tmp`. See
   created, `blood check` on [`examples/mini-no-std/`](../examples/mini-no-std/)
   with `BLOOD_STD_STORE=0` returned `ok: check`, and `blood build` without
   `--target` reported the Android NDK missing message.
+- `exp2` was downloaded and run on the physical phone in Termux: SHA-256
+  matched, `blood check` on the minimal package reported `clean` (4 ms), and
+  `blood build` without `--target` reported the Android NDK missing message.
 - Downloading the release asset reproduces the same SHA-256.
-- `exp2` has not yet been re-run on the physical phone; no `std-store` is
-  bundled (see [`05-compiler-port-log.md`](05-compiler-port-log.md)).
+- No `std-store` is bundled (see
+  [`05-compiler-port-log.md`](05-compiler-port-log.md)).
 
 ## Safety audit of the binary
 

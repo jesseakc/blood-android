@@ -7,10 +7,12 @@ x86-64 host, and the first release binary has been run on a physical phone
 in Termux (`blood --version` reported `host aarch64-unknown-linux-android28`).
 The first on-device `blood check` exposed two more Bionic/Termux bugs
 (`faccessat(AT_EACCESS)` and hardcoded `/tmp`); both are fixed in the patch
-and in release `exp2`, and `blood check` now succeeds in the QEMU Bionic
-environment **without** any test shim. It has **not** yet completed
-`blood check` on the physical phone with the fixed build, nor compiled a
-program on-device (see [Not yet verified](#not-yet-verified)).
+and in release `exp2`. `blood check` now succeeds in the QEMU Bionic
+environment **without** any test shim, and on the physical phone in Termux
+with `exp2` (output `clean`, 4 ms). `blood build` without `--target` on the
+phone correctly defaults to `android-arm64` and reports the missing NDK. It
+has **not** yet compiled a program on-device (see
+[Not yet verified](#not-yet-verified)).
 
 The patch is in [`patches/blood-android-host.patch`](../patches/blood-android-host.patch).
 It was developed against a Blood `dev` checkout from December 2026 that
