@@ -51,6 +51,8 @@ private worker/lock directories even though Android has no `/tmp`. See
   to `check` (clean, 5 ms), `build` (123.2 KiB `hello-android`, 5.91 s), and
   run the `examples/hello-android/` package on the phone:
   `hello from blood on android, fib(10) = 55`.
+- `blood test --engine vm src/main_tests.blood` on the phone reported
+  `1 passed`.
 - Downloading the release asset reproduces the same SHA-256.
 - No `std-store` is bundled (see
   [`05-compiler-port-log.md`](05-compiler-port-log.md)).

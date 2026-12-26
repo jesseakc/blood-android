@@ -209,6 +209,62 @@ Notes:
   separately because they only disable cross-invocation object reuse and
   automatic pruning on-device.
 
+### On-device std-store and the hello example
+
+With a Blood source checkout matching the compiler build and Termux Clang on
+the phone, the Android compiler sealed its own std-store:
+
+```sh
+cd ~/blood-src
+BLOOD_TOOLCHAIN=local BLOOD_STD_STORE=0 BLOOD_CC=$PREFIX/bin/clang \
+  ~/blood-0.0.23-android-arm64 build --std-store ~/std-store-sealed
+```
+
+Then, with `BLOOD_STD_STORE=$HOME/std-store-sealed` and
+`BLOOD_CC=$PREFIX/bin/clang` in `examples/hello-android/`:
+
+```text
+$ ~/blood-0.0.23-android-arm64 check
+clean
+5 ms
+
+$ ~/blood-0.0.23-android-arm64 build android_hello.main -o hello-android
+blood: warning: shared object cache lease unavailable for
+  /data/data/com.termux/files/home/.cache/blood/objs; using local store
+warning: automatic cache prune skipped: permission denied opening cache root:
+  /data/data/com.termux/files/home/.cache/blood
+built hello-android 123.2 KiB          5.91 s
+emit 5161 ms
+
+$ chmod +x hello-android && ./hello-android
+hello from blood on android, fib(10) = 55
+```
+
+So on a physical Android phone in Termux, the Blood compiler now:
+
+- checks a std-using project (`clean`),
+- builds a standalone 123.2 KiB Android ARM64 executable in ~6 s, and
+- produces a binary that runs correctly on the phone.
+
+The two non-fatal cache-lease/prune warnings from the minimal build also appear
+here; correctness is unaffected.
+
+A first `test --engine vm src/main_tests.blood` attempt reported
+`refused src/main_tests.blood: unknown test target`. That was a missing-file
+mistake in the test shell session (`~/hello/src` contained only `main.blood` at
+that point), not a compiler rejection. After fetching `src/main_tests.blood`
+into the project, the VM test ran on the phone:
+
+```text
+$ BLOOD_STD_STORE=$HOME/std-store-sealed BLOOD_CC=$PREFIX/bin/clang \
+    ~/blood-0.0.23-android-arm64 test --engine vm src/main_tests.blood
+  android_hello
+1 passed
+```
+
+So the clang-free VM test engine also works on the physical Android device
+with the on-device std-store.
+
 ## Findings from the port
 
 1. **Std-store is tied to the compiler binary identity.** `sysroot.k2`'s
@@ -255,12 +311,13 @@ Notes:
 
 ## Not yet verified
 
+- Confirming `blood test --engine vm src/main_tests.blood` on the physical
+  phone now that the test file is present in `~/hello/src` (the first attempt
+  ran before the file was downloaded).
 - Building and running the compiler in a glibc userland such as the Android 16
   Linux Terminal Debian VM using the existing `linux-arm64` build.
-- Sealing an `android-arm64` std-store with the Android compiler on-device
-  (`blood build --std-store DIR` from a Blood checkout) and running
-  `blood check`/`blood test --engine vm` on std-using packages with it.
-- Building an Android `.so`/APK from the Bionic compiler on-device.
+- Building an Android `.so`/APK from the Bionic compiler on-device (for
+  example `examples/jni-smoke/` and `pkg/ui/android`).
 - Resolving the two non-fatal on-device object-cache warnings above.
 - Release CI for an `android-arm64` archive, installer detection, and API-level
   targeting.

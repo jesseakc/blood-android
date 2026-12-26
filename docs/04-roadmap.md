@@ -16,9 +16,9 @@ Ordered by value for a phone-first workflow. Items map to findings in
 > also built and ran a 17.8 KiB ARM64 Android executable with Termux Clang
 > (`BLOOD_CC=$PREFIX/bin/clang`), sealed its own std-store on-device, and then
 > checked, built (123.2 KiB), and ran the std-using `hello-android` example on
-> the phone. Still open: confirming VM tests on-device, resolving two
-> non-fatal cache-lease/prune warnings, release CI/asset and installer
-> support, API-level targeting, APK packaging, and an on-device UI.
+> the phone; `blood test --engine vm` passed on-device (`1 passed`). Still open:
+> resolving two non-fatal cache-lease/prune warnings, release CI/asset and
+> installer support, API-level targeting, APK packaging, and an on-device UI.
 
 ## 1. Make Blood aware of Android as a host
 
